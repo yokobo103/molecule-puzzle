@@ -1,0 +1,3523 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>つなげて作れ！分子パズル</title>
+<meta name="description" content="原子をつないで分子を作る、高校化学レベルのスマホパズル。手が余った原子同士をつなげて、水からカフェインまで22の分子を完成させよう。" />
+<meta property="og:title" content="つなげて作れ！分子パズル" />
+<meta property="og:description" content="原子をつないで分子を作る、高校化学レベルのスマホパズル。手が余った原子同士をつなげて、水からカフェインまで22の分子を完成させよう。" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://yokobo103.github.io/molecule-puzzle/" />
+<meta property="og:image" content="https://yokobo103.github.io/molecule-puzzle/ogp.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#0c2029; --panel:#f7faf8; --ink:#16262c; --sub:#5a6f76;
+    --line:#c9d8d2; --accent:#0f7a6d; --amber:#e79a12; --danger:#d64545;
+    --board1:#14313d; --board2:#0c2029; --board-ink:#e8f2f0;
+    --chip:#eef4f1; --shadow:0 10px 28px rgba(10,35,40,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --panel:#122128; --ink:#e6f0ee; --sub:#93a9ae;
+      --line:#26404a; --accent:#2ec4ae; --amber:#f2b33d; --danger:#ff7a6e;
+      --chip:#182c34; --shadow:0 10px 28px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    overflow:hidden; overscroll-behavior:none;
+  }
+  button{font:inherit; cursor:pointer; min-height:36px;}
+  button:disabled{cursor:default; opacity:.38;}
+  .maru{font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;}
+
+  /* Full-screen game: board fills everything above a compact bottom dock. */
+  #app{
+    height:calc(100dvh - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:flex; flex-direction:column;
+  }
+
+  /* ---- board (the star) ---- */
+  #boardWrap{
+    position:relative; flex:1 1 auto; min-height:0; overflow:hidden;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,.13) 1.3px, transparent 1.4px) 0 0/26px 26px,
+      linear-gradient(160deg,var(--board1),var(--board2));
+    touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  #board{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  #stubLayer,#previewG,#fxLayer{pointer-events:none;}
+  .atom{cursor:grab;}
+  .atom:active{cursor:grabbing;}
+  .atom text{font-family:"Zen Maru Gothic",sans-serif; font-weight:900; pointer-events:none;}
+  .atom .selring{fill:none; stroke:#7fe3d0; stroke-width:2.6; stroke-dasharray:5 4; opacity:0;}
+  .atom.selected .selring{opacity:1;}
+  @keyframes wobble{
+    0%,100%{transform:rotate(-1.1deg) translate(0,-0.4px);}
+    50%{transform:rotate(1.1deg) translate(0,0.4px);}
+  }
+  .atom .wob{transform-box:fill-box; transform-origin:center;}
+  .atom.unstable .wob{animation:wobble 2.6s ease-in-out infinite;}
+  .atom.unstable2 .wob{animation-duration:1.9s;}
+  /* while a finger is on the board, atoms hold still so nothing
+     flickers at the edge of vision during an operation */
+  #boardWrap.touching .atom.unstable .wob{animation-play-state:paused;}
+  @media (prefers-reduced-motion: reduce){ .atom.unstable .wob{animation:none;} }
+  .stub{fill:none; stroke:#ffb02e; stroke-width:3; stroke-dasharray:4 4.5; stroke-linecap:round;}
+  .stub.reaching{stroke:#ffd34d; stroke-width:3.6;}
+  .stubHand{fill:rgba(255,176,46,.16); stroke:#ffb02e; stroke-width:2.6;}
+  .stubHand.reaching{fill:rgba(255,211,77,.3); stroke:#ffd34d;}
+  .bondLine{stroke:#cfdde2; stroke-linecap:round;}
+  .bondHit{stroke:transparent; stroke-width:34; cursor:pointer;}
+  .bondGlow{stroke:#ff7a5e; stroke-linecap:round; opacity:.55;}
+  .fxRing{fill:none; stroke:#ffd34d; stroke-linecap:round;}
+  .fxHand{fill:rgba(255,211,77,.25); stroke:#ffd34d; stroke-width:2.6;}
+  #previewLabel{font-family:"Zen Maru Gothic",sans-serif; font-weight:900; fill:#fff;
+    stroke:rgba(4,20,26,.75); stroke-width:4; paint-order:stroke; pointer-events:none;}
+  .bondSel{stroke:#ffd34d; stroke-width:9; stroke-linecap:round; opacity:.45;}
+  #boardWrap.rotatable{cursor:grab;}
+  #boardWrap.rotatable:active{cursor:grabbing;}
+  #rotateHint{
+    position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:6;
+    background:rgba(6,24,31,.72); backdrop-filter:blur(4px);
+    border:1px solid rgba(255,255,255,.2); border-radius:999px;
+    color:#fff; font-size:20px; font-weight:900; padding:2px 16px;
+    pointer-events:none; opacity:0; transition:opacity .45s; white-space:nowrap;
+  }
+  #rotateHint.show{opacity:1;}
+  #trash{
+    position:absolute; right:14px; bottom:14px; z-index:5; pointer-events:none;
+    width:62px; height:62px; border-radius:50%; display:grid; place-items:center;
+    border:2px dashed rgba(255,255,255,.5); color:#fff; background:rgba(120,30,30,.4);
+    opacity:0; transform:translateY(10px) scale(.85);
+    transition:opacity .15s, transform .15s, background .15s;
+  }
+  #trash svg{width:34px; height:34px; overflow:visible;}
+  #trash .lid{transform-origin:4px 7px; transition:transform .15s;}
+  #boardWrap.draggingAtom #trash, #boardWrap.showTrash #trash{opacity:1; transform:none;}
+  #boardWrap.showTrash:not(.draggingAtom) #trash{pointer-events:auto; cursor:pointer;}
+  #boardWrap.overTrash #trash{background:rgba(200,40,40,.85); border-color:#fff; border-style:solid;
+    transform:scale(1.28);}
+  #boardWrap.overTrash #trash .lid{transform:rotate(-38deg) translate(-2px,-3px);}
+  /* scissors mode: badge on the board + bonds turn warm so the target is obvious */
+  #cutBadge{
+    position:absolute; right:12px; top:96px; z-index:6; width:46px; height:46px;
+    border-radius:50%; display:none; place-items:center; color:#fff;
+    background:rgba(190,50,40,.88); border:2px solid rgba(255,255,255,.65);
+    box-shadow:0 6px 16px rgba(0,0,0,.35); pointer-events:none;
+  }
+  #cutBadge svg{width:26px; height:26px;}
+  #boardWrap.cutMode #cutBadge{display:grid; animation:cutPulse 1s ease-in-out infinite;}
+  #boardWrap.cutMode #board{cursor:crosshair;}
+  #boardWrap.cutMode .bondLine{stroke:#ffb59d;}
+  @keyframes cutPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.12) rotate(-6deg);}}
+  @media (prefers-reduced-motion: reduce){ #boardWrap.cutMode #cutBadge{animation:none;} }
+  .atom.toTrash{opacity:.32;}
+  .atom.pulling .selring{stroke:#ff7a5e; opacity:1;}
+  .bondFade{opacity:.3;}
+
+  /* ---- HUD: thin translucent overlay on the board's top edge ---- */
+  #hud{
+    position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:6;
+    width:min(920px,calc(100% - 16px));
+    background:rgba(6,24,31,.66); backdrop-filter:blur(6px);
+    border:1px solid rgba(255,255,255,.14); border-radius:16px;
+    padding:7px 10px 8px; color:#fff; pointer-events:none;
+  }
+  #hud button{pointer-events:auto;}
+  #hud .row1{display:flex; align-items:center; gap:6px;}
+  /* stage numbers: one slim strip that scrolls sideways, so any number
+     of stages fits without squeezing the board */
+  #levelList{display:flex; flex:1; min-width:0; gap:3px; overflow-x:auto;
+    scrollbar-width:none; -webkit-overflow-scrolling:touch; padding:3px 1px;
+    position:relative; pointer-events:auto; touch-action:pan-x;}
+  /* faded edge = more stages that way */
+  #levelList.fadeR{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);
+    mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);}
+  #levelList.fadeL{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);
+    mask-image:linear-gradient(90deg,transparent,#000 28px);}
+  #levelList.fadeL.fadeR{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);}
+  #levelList::-webkit-scrollbar{display:none;}
+  .lvl{
+    flex:0 0 auto; width:34px; display:flex; align-items:center; justify-content:center; gap:5px;
+    border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.07); color:#dfeeea;
+    border-radius:999px; padding:2px 1px; min-height:32px; font-size:12px; position:relative; font-weight:800; white-space:nowrap;
+  }
+  .lvl .no{
+    flex:0 0 auto; width:22px; height:22px; border-radius:50%;
+    border:1.5px solid rgba(255,255,255,.35);
+    display:grid; place-items:center; font-size:12.5px; font-weight:900;
+  }
+  .lvl .nm,.lvl .fm,.lvl .done{display:none;}
+  .lvl.cleared .no{border-color:var(--amber); box-shadow:inset 0 0 0 2px var(--amber); color:#ffd34d;}
+  .lvl.cleared .done{display:grid; position:absolute; top:0; right:0; width:14px; height:14px;
+    border-radius:50%; background:var(--amber); color:#2a1c00; font-size:9px; font-weight:900;
+    place-items:center; border:1.5px solid rgba(6,24,31,.85); line-height:1;}
+  .lvl.on{background:var(--accent); border-color:#fff; color:#fff;
+    box-shadow:0 0 0 2px rgba(255,255,255,.75);}
+  .lvl.on .no{background:rgba(255,255,255,.2); border-color:transparent; color:#fff; box-shadow:none;}
+  @media (min-width:900px){
+    #hud{width:min(1120px,calc(100% - 24px));}
+    #dockInner{width:min(1120px,100%);}
+    .lvl{padding:2px 6px;}
+  }
+  #soundBtn{
+    flex:0 0 auto; border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.07); color:#fff;
+    border-radius:50%; width:32px; height:32px; min-height:32px; padding:0; font-size:15px; line-height:1;
+    display:grid; place-items:center;
+  }
+  /* play mark + words: readable at first sight as "how to play" */
+  #tutorialBtn{
+    flex:0 0 auto; height:32px; min-height:32px; padding:0 11px 0 8px;
+    border-radius:999px; border:1.5px solid var(--amber);
+    background:rgba(231,154,18,.22); color:#fff;
+    display:flex; align-items:center; gap:5px;
+    font-size:12.5px; font-weight:900; line-height:1; white-space:nowrap;
+  }
+  #tutorialBtn svg{width:17px; height:17px; color:#ffd34d; flex:0 0 auto;}
+  #hud .row2{display:flex; align-items:center; gap:8px; margin-top:5px; min-height:34px;}
+  #targetName{font-size:21px; font-weight:900; line-height:1.1; margin:0; white-space:nowrap;}
+  #targetFormula{font-size:16px; font-weight:900; color:#ffd34d; white-space:nowrap;}
+  #targetFormula sub{font-size:.68em;}
+  #prog{margin-left:auto; font-size:11.5px; font-weight:800; color:#b9d2cc; white-space:nowrap;}
+  #freePill{
+    display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
+    border:1.5px dashed var(--amber); color:#fff;
+    border-radius:999px; padding:3px 10px; font-size:12px; font-weight:900; white-space:nowrap;
+    background:rgba(231,154,18,.16);
+  }
+  #freePill .dot{width:9px; height:9px; border-radius:50%; border:2.2px solid var(--amber); flex:0 0 auto;}
+  #freePill.calm{border-style:solid; border-color:#35d07f; background:rgba(53,208,127,.16);}
+  #freePill.calm .dot{border-color:#35d07f; background:#35d07f;}
+
+  /* overlays (model / help, on demand only) */
+  .overlay{
+    position:absolute; inset:0; z-index:8; display:none;
+    align-items:center; justify-content:center; padding:16px;
+    background:rgba(5,18,24,.55); backdrop-filter:blur(2px);
+  }
+  .overlay.show{display:flex;}
+  .sheet{
+    background:var(--panel); color:var(--ink); border-radius:18px; box-shadow:var(--shadow);
+    padding:18px 20px; max-width:420px; width:100%; max-height:100%; overflow:auto; text-align:center;
+  }
+  .sheet h2{margin:0 0 4px; font-size:24px; font-weight:900;}
+  .sheet p{margin:6px 0; font-size:14px; line-height:1.65; color:var(--sub);}
+  .sheet .btns{display:flex; gap:8px; justify-content:center; margin-top:14px; flex-wrap:wrap;
+    position:sticky; bottom:-18px; background:var(--panel); padding:10px 0 2px;}
+  @media (max-width:820px){
+    .overlay{align-items:flex-end; padding:0;}
+    .sheet{padding:16px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      border-radius:20px 20px 0 0; max-width:none; max-height:86%;}
+  }
+  #modelSheet{max-width:460px;}
+  #modelSvg{width:100%; height:auto; max-height:54dvh; display:block; margin:2px auto 0;}
+  #modelHint{font-size:14.5px; font-weight:800; color:var(--ink); margin-top:8px;}
+  /* ---- tutorial: one caption pill + a demonstrating finger ---- */
+  #tutorialLayer{position:fixed; inset:0; z-index:30; pointer-events:none; display:none;}
+  #tutorialLayer.show{display:block;}
+  #tutCaption{
+    position:absolute; top:102px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:7px; max-width:calc(100% - 20px);
+    background:rgba(6,24,31,.82); backdrop-filter:blur(5px);
+    border:1.5px solid var(--amber); border-radius:999px; color:#fff;
+    padding:5px 6px 5px 13px; font-size:15px; font-weight:900; white-space:nowrap;
+    box-shadow:0 8px 22px rgba(0,0,0,.35);
+  }
+  #tutDots{color:#ffd34d; font-size:10px; letter-spacing:2px;}
+  #tutCaption button{
+    pointer-events:auto; flex:0 0 auto; width:34px; height:34px; min-height:34px;
+    border-radius:50%; border:1px solid rgba(255,255,255,.35);
+    background:rgba(255,255,255,.1); color:#fff; font-size:16px; font-weight:900; padding:0;
+    display:grid; place-items:center;
+  }
+  #tutNextBtn{background:var(--amber) !important; border-color:var(--amber) !important;
+    color:#2a1c00 !important; padding-left:2px !important; display:none !important;}
+  #tutCaption.done #tutNextBtn{display:grid !important;}
+  #tutCaption.done #tutSkipBtn{display:none;}
+  #tutFinger{position:absolute; left:0; top:0; width:0; height:0; opacity:0; will-change:transform,opacity;}
+  #tutBall{
+    position:absolute; left:-19px; top:-19px; width:38px; height:38px; border-radius:50%;
+    display:grid; place-items:center; font-family:"Zen Maru Gothic",sans-serif;
+    font-weight:900; font-size:19px; color:#fff;
+    box-shadow:inset -5px -7px 12px rgba(0,0,0,.35), inset 4px 5px 9px rgba(255,255,255,.35), 0 6px 14px rgba(0,0,0,.4);
+    outline:2.5px solid rgba(255,211,77,.9); outline-offset:2px;
+  }
+  #tutTouch{
+    position:absolute; left:10px; top:10px; width:34px; height:34px; border-radius:50%;
+    background:rgba(255,255,255,.28); border:2.5px solid rgba(255,255,255,.85);
+    box-shadow:0 4px 12px rgba(0,0,0,.3);
+  }
+  .tutRing{
+    position:absolute; left:0; top:0; border-radius:50%; opacity:0;
+    border:3px dashed #ffd34d; pointer-events:none; will-change:transform,opacity;
+  }
+  .pal.tutGlow,.act.tutGlow{box-shadow:0 0 0 3px var(--amber), 0 0 18px rgba(231,154,18,.75);
+    border-color:var(--amber); animation:tutGlowPulse 1.15s ease-in-out infinite;}
+  @keyframes tutGlowPulse{0%,100%{box-shadow:0 0 0 3px var(--amber),0 0 8px rgba(231,154,18,.45);}
+    50%{box-shadow:0 0 0 4px var(--amber),0 0 22px rgba(231,154,18,.95);}}
+  @media (prefers-reduced-motion: reduce){ .pal.tutGlow,.act.tutGlow{animation:none;} }
+  .previewRing{fill:none; stroke-width:3.2; stroke-dasharray:6 5; stroke-linecap:round; opacity:.95;}
+  .confetti{position:absolute; top:-14px; z-index:7; pointer-events:none; border-radius:2px;}
+  @keyframes fall{to{transform:translate(var(--dx),110%) rotate(var(--rot)); opacity:.15;}}
+  .confetti{animation:fall var(--dur) ease-in forwards; height:100%; background:none;}
+  .confetti i{display:block; width:8px; height:12px; border-radius:2px;}
+
+  /* ---- bottom dock: outside the board, fixed height so the board never jumps ---- */
+  /* height is content-driven (no fixed height): the palette can never
+     be clipped by the dock, and the board gets every spare pixel */
+  #dock{
+    flex:0 0 auto; background:var(--panel);
+    border-top:1px solid var(--line);
+  }
+  #dockInner{
+    width:min(920px,100%); margin:0 auto; padding:6px 10px 8px;
+    display:flex; flex-direction:column; gap:5px;
+  }
+  /* status text floats on the board only while there is something to say,
+     instead of reserving a blank band above the toolbar */
+  #msg{
+    position:absolute; left:12px; bottom:12px; z-index:6; pointer-events:none;
+    max-width:calc(100% - 132px);
+    background:rgba(6,24,31,.72); backdrop-filter:blur(4px);
+    border:1px solid rgba(255,255,255,.18); border-radius:999px;
+    color:#fff; font-size:13.5px; font-weight:800; line-height:1.35;
+    padding:5px 13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #msg:empty{display:none;}
+  #msg.warn{color:#ffb59d;}
+  #msg.good{color:#7fe3b0;}
+  .ctx{
+    border:1px solid var(--line); background:var(--chip); color:var(--ink);
+    border-radius:999px; padding:5px 12px; font-size:13px; font-weight:800; min-height:38px;
+  }
+  .ctx.danger{color:var(--danger); border-color:var(--danger); background:transparent;}
+  #actions{display:flex; gap:5px;}
+  .act{
+    flex:1 1 0; min-width:0; white-space:nowrap;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    border-radius:999px; padding:4px 2px; font-size:12.5px; font-weight:800; min-height:40px;
+    display:flex; align-items:center; justify-content:center; gap:2px;
+  }
+  .act svg{width:22px; height:22px; flex:0 0 auto;}
+  .act.on{background:#c63a2e; border-color:#c63a2e; color:#fff;}
+  /* fit-whole floats in the board corner, only once zoom/pan has
+     left the home framing */
+  #fitBtn{
+    position:absolute; right:14px; bottom:14px; z-index:6;
+    height:46px; min-height:46px; border-radius:999px; padding:0 15px 0 12px;
+    display:flex; align-items:center; justify-content:center; gap:6px; color:#fff;
+    font-size:14px; font-weight:900; line-height:1; white-space:nowrap;
+    border:1.5px solid rgba(255,255,255,.4); background:rgba(6,24,31,.72);
+    backdrop-filter:blur(4px); box-shadow:0 6px 16px rgba(0,0,0,.35);
+    transition:opacity .25s, transform .25s, visibility .25s;
+  }
+  #fitBtn svg{width:21px; height:21px; flex:0 0 auto;}
+  #fitBtn.away{opacity:0; visibility:hidden; transform:scale(.65); pointer-events:none;}
+  #boardWrap.draggingAtom #fitBtn{opacity:0; visibility:hidden; pointer-events:none;}
+  .act .qmark{font-size:21px; font-weight:900; line-height:1;}
+  .act.primary{background:var(--amber); border-color:var(--amber); color:#2a1c00;}
+  .act:active{transform:translateY(1px);}
+
+  /* palette: one compact row (a sixth slot appears for the benzene ring) */
+  #palette{display:grid; grid-template-columns:repeat(5,1fr); gap:5px;}
+  #palette.hasRing{grid-template-columns:repeat(6,1fr);}
+  .pal .ringIco{width:36px; height:36px; flex:0 0 auto; display:block;}
+  .pal.ringNew .ringIco{animation:ringPulse 1.1s ease-in-out infinite;}
+  @keyframes ringPulse{
+    0%,100%{transform:scale(1); filter:drop-shadow(0 0 0 rgba(255,176,46,0));}
+    50%{transform:scale(1.14); filter:drop-shadow(0 0 7px rgba(255,176,46,.95));}
+  }
+  @media (prefers-reduced-motion: reduce){ .pal.ringNew .ringIco{animation:none;} }
+  @media (max-width:560px){
+    #palette.hasRing .pal{gap:3px;}
+    #palette.hasRing .pal .ball{width:30px; height:30px; font-size:15px;}
+    #palette.hasRing .pal .ringIco{width:32px; height:32px;}
+  }
+  .pal{
+    position:relative; border:1px solid var(--line); background:var(--chip); color:var(--ink);
+    border-radius:13px; padding:4px 4px; min-height:46px;
+    display:flex; align-items:center; justify-content:center; gap:7px;
+    touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  .pal .hands{display:flex; flex-direction:column; gap:3px;}
+  .pal .hands i{width:7px; height:7px; border-radius:50%; background:var(--amber);
+    box-shadow:0 0 0 1.5px rgba(231,154,18,.35);}
+  .pal .ball{
+    flex:0 0 auto; width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:16.5px; color:#fff;
+    box-shadow:inset -5px -7px 12px rgba(0,0,0,.35), inset 4px 5px 9px rgba(255,255,255,.35), 0 3px 7px rgba(0,0,0,.25);
+  }
+  .pal[data-el="C"] .ball{background:radial-gradient(circle at 34% 30%,#6b767e,#232a30 72%);}
+  .pal[data-el="H"] .ball{background:radial-gradient(circle at 34% 30%,#ffffff,#c3ced2 78%); color:#33424a;}
+  .pal[data-el="O"] .ball{background:radial-gradient(circle at 34% 30%,#ff8a7a,#c81e1e 74%);}
+  .pal[data-el="N"] .ball{background:radial-gradient(circle at 34% 30%,#7db1f2,#1d55b8 74%);}
+  .pal[data-el="Cl"] .ball{background:radial-gradient(circle at 34% 30%,#8fe388,#1f9d2e 74%); font-size:15px;}
+  @media (max-width:560px){
+    .act{font-size:11.5px;}
+    #prog{display:none;} /* long formulas (caffeine) need the room */
+    #targetName{font-size:19px;} #targetFormula{font-size:14.5px;}
+  }
+
+  .pal .left{
+    position:absolute; top:3px; left:4px; min-width:20px; height:20px; padding:0 4px;
+    border-radius:999px; background:var(--amber); color:#2a1c00;
+    font-size:12.5px; font-weight:900; display:grid; place-items:center;
+  }
+  .pal.empty{opacity:.35;}
+  .pal.empty .left{background:var(--line); color:var(--sub);}
+  #ghost{
+    position:fixed; z-index:50; width:48px; height:48px; border-radius:50%;
+    display:none; place-items:center; pointer-events:none;
+    font-family:"Zen Maru Gothic",sans-serif; font-weight:900; font-size:21px; color:#fff;
+    box-shadow:inset -6px -8px 14px rgba(0,0,0,.35), inset 5px 6px 10px rgba(255,255,255,.35), 0 8px 16px rgba(0,0,0,.35);
+    transform:translate(-50%,-50%);
+  }
+  #ghost.ringGhost{
+    width:70px; height:70px; background:transparent !important;
+    box-shadow:none; border-radius:0;
+  }
+  #ghost.ringGhost svg{width:100%; height:100%; display:block;
+    filter:drop-shadow(0 8px 14px rgba(0,0,0,.4));}
+
+  /* ---- completion: replaces the dock contents, never covers the board ---- */
+  #clearBar{display:none; flex:1; flex-direction:column; min-height:91px;}
+  #dock.clear #toolbar, #dock.clear #palette{display:none;}
+  #dock.clear #clearBar{display:flex;}
+  #clearBar .ttl{display:flex; align-items:baseline; gap:10px;}
+  #clearTitle{font-size:20px; font-weight:900; margin:0; color:var(--ink);}
+  #clearFormula{font-size:16px; font-weight:900; color:var(--amber);}
+  #clearFormula sub{font-size:.68em;}
+  #clearFact{
+    margin:2px 0 0; font-size:13px; line-height:1.45; color:var(--sub); font-weight:700;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  #clearBar .btns{display:flex; gap:8px; margin-top:auto;}
+  #clearBar .btns .act{min-height:42px; font-size:15px;}
+  #clearBar .btns #nextBtn{flex:1;}
+  #clearBar .btns .ghostBtn{flex:0 0 auto; padding:6px 18px; font-size:13.5px;}
+
+  /* short screens (landscape phones): shrink the dock, keep the board */
+  @media (max-height:560px){
+    #dockInner{padding:5px 10px 6px; gap:4px;}
+    #msg{font-size:12.5px;}
+    .act{min-height:36px;}
+    .pal{min-height:42px;}
+    .pal .ball{width:30px; height:30px; font-size:15px;}
+    #clearBar{min-height:82px;}
+    #clearFact{-webkit-line-clamp:1;}
+    #clearBar .btns .act{min-height:38px;}
+  }
+  #toolbar{display:flex; flex-direction:column;}
+
+  /* ---- dex (collection): book button in the HUD, full-screen shelf ---- */
+  #dexBtn{
+    flex:0 0 auto; position:relative;
+    border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.07); color:#fff;
+    border-radius:50%; width:32px; height:32px; min-height:32px; padding:0;
+    display:grid; place-items:center;
+  }
+  #dexBtn svg{width:19px; height:19px;}
+  #dexBadge{
+    position:absolute; top:-6px; right:-7px; min-width:18px; height:18px; padding:0 4px;
+    border-radius:999px; background:var(--amber); color:#2a1c00;
+    font-size:11px; font-weight:900; display:grid; place-items:center;
+    border:2px solid rgba(6,24,31,.85); line-height:1;
+  }
+  #dexBtn.new{animation:dexGlow 1.15s ease-in-out 2;}
+  #dexBtn.new #dexBadge{animation:dexPop .55s ease-in-out 2;}
+  @keyframes dexGlow{
+    0%,100%{box-shadow:0 0 0 0 rgba(255,176,46,0);}
+    50%{box-shadow:0 0 0 5px rgba(255,176,46,.55), 0 0 18px rgba(255,176,46,.8);}
+  }
+  @keyframes dexPop{0%,100%{transform:scale(1);}45%{transform:scale(1.45);}}
+  @media (prefers-reduced-motion: reduce){ #dexBtn.new, #dexBtn.new #dexBadge{animation:none;} }
+  /* registration toast: book + count, floats clear of the molecule */
+  #dexToast{
+    position:absolute; right:12px; top:100px; z-index:7;
+    display:none; align-items:center; gap:7px;
+    background:rgba(6,24,31,.82); backdrop-filter:blur(4px);
+    border:1.5px solid var(--amber); border-radius:999px; color:#fff;
+    font-size:14px; font-weight:900; padding:6px 14px 6px 11px;
+  }
+  #dexToast svg{width:20px; height:20px; color:var(--amber);}
+  #dexToast.show{display:flex; cursor:pointer; animation:dexToastIn .3s ease-out;}
+  @keyframes dexToastIn{from{opacity:0; transform:translateY(-8px) scale(.92);}}
+  @media (prefers-reduced-motion: reduce){ #dexToast.show{animation:none;} }
+
+  #dexOverlay,#dexDetail{
+    position:fixed; inset:0; z-index:40; display:none; flex-direction:column;
+    color:#fff;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,.11) 1.3px, transparent 1.4px) 0 0/26px 26px,
+      linear-gradient(160deg,var(--board1),var(--board2));
+  }
+  #dexDetail{z-index:41;}
+  #dexOverlay.show,#dexDetail.show{display:flex;}
+  .dexHead{
+    width:min(880px,100%); margin:0 auto; padding:14px 16px 8px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .dexHead h2{margin:0; font-size:23px; font-weight:900;}
+  .dexHead .dexBookIco{width:26px; height:26px; color:var(--amber);}
+  #dexCount{font-size:16px; font-weight:900; color:#ffd34d;}
+  .dexHead .spacer{flex:1;}
+  .dexRoundBtn{
+    flex:0 0 auto; width:40px; height:40px; min-height:40px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff;
+    display:grid; place-items:center; font-size:19px; font-weight:900; padding:0;
+  }
+  #dexGrid{
+    flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    width:min(880px,100%); margin:0 auto;
+    padding:6px 14px 14px;
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr));
+    gap:10px; align-content:start;
+  }
+  /* quiet author door under the dex shelf, clear of the cards and the board */
+  .dexFoot{
+    flex:0 0 auto; text-align:center;
+    padding:2px 16px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  .dexFoot a{
+    display:inline-block; padding:6px 10px;
+    color:#8fb0b8; font-size:11.5px; font-weight:700; letter-spacing:.02em;
+    text-decoration:none;
+  }
+  .dexFoot a:hover,.dexFoot a:focus-visible{color:#c7d8d4; text-decoration:underline;}
+  .dexCard{
+    position:relative; min-height:0; height:129px; padding:8px 5px 9px;
+    border:1px solid rgba(255,255,255,.15); background:rgba(255,255,255,.05);
+    border-radius:16px; color:#fff;
+    display:flex; flex-direction:column; align-items:center; gap:1px;
+  }
+  .dexCard:active{transform:scale(.97);}
+  .dexCard.got{border-color:rgba(255,176,46,.5); background:rgba(255,255,255,.08);}
+  .dexCard svg{width:100%; height:78px; display:block; flex:0 0 auto;}
+  .dexName,.dexFormula{flex:0 0 auto;}
+  @media (min-width:700px){ .dexCard{height:145px;} .dexCard svg{height:94px;} }
+  .dexNo{position:absolute; top:6px; left:9px; font-size:11px; font-weight:900; color:#8fb0b8;}
+  .dexCheck{position:absolute; top:4px; right:9px; font-size:15px; font-weight:900; color:var(--amber);}
+  .dexQ{
+    position:absolute; top:30px; left:50%; transform:translateX(-50%);
+    font-size:32px; font-weight:900; color:rgba(255,255,255,.55);
+    text-shadow:0 2px 10px rgba(0,0,0,.6); pointer-events:none;
+  }
+  .dexName{font-size:12.5px; font-weight:900; line-height:1.25; text-align:center; white-space:nowrap;}
+  .dexCard:not(.got) .dexName{color:#7e97a0;}
+  .dexFormula{font-size:12px; font-weight:900; color:#ffd34d; line-height:1.25;}
+  .dexFormula sub{font-size:.68em;}
+  .dexCard:not(.got) .dexFormula{color:#7e97a0;}
+
+  #dexStage{
+    flex:1; min-height:0; position:relative; cursor:grab; touch-action:none;
+    user-select:none; -webkit-user-select:none;
+  }
+  #dexStage:active{cursor:grabbing;}
+  #dexStageSvg{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  #dexRotateHint{
+    position:absolute; left:50%; bottom:8px; transform:translateX(-50%);
+    background:rgba(6,24,31,.72); border:1px solid rgba(255,255,255,.2); border-radius:999px;
+    color:#fff; font-size:19px; font-weight:900; padding:1px 15px; pointer-events:none;
+  }
+  #dexDetailQ{
+    position:absolute; top:44%; left:50%; transform:translate(-50%,-50%);
+    font-size:76px; font-weight:900; color:rgba(255,255,255,.5);
+    text-shadow:0 3px 16px rgba(0,0,0,.65); pointer-events:none; display:none;
+  }
+  #dexInfo{
+    width:min(640px,100%); margin:0 auto; text-align:center;
+    padding:4px 20px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  #dexDetailName{display:inline; font-size:27px; font-weight:900; margin:0;}
+  #dexDetailFormula{font-size:17px; font-weight:900; color:#ffd34d; margin-left:10px;}
+  #dexDetailFormula sub{font-size:.68em;}
+  #dexDetailFact{margin:5px 0 0; font-size:14px; line-height:1.6; color:#c7d8d4; font-weight:700;}
+  #dexDetailFact:empty{display:none;}
+  #dexPlayBtn{
+    display:block; margin:13px auto 0; width:68px; height:46px; min-height:46px; border-radius:999px;
+    border:1px solid var(--amber); background:var(--amber); color:#2a1c00;
+    font-size:19px; font-weight:900; padding:0 0 0 3px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <main id="boardWrap">
+    <svg id="board" aria-label="分子を作る盤面">
+      <defs>
+        <radialGradient id="gC" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#707b83"/><stop offset="72%" stop-color="#232a30"/>
+        </radialGradient>
+        <radialGradient id="gH" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="78%" stop-color="#bfcbd0"/>
+        </radialGradient>
+        <radialGradient id="gO" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ff8a7a"/><stop offset="74%" stop-color="#c81e1e"/>
+        </radialGradient>
+        <radialGradient id="gN" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#7db1f2"/><stop offset="74%" stop-color="#1d55b8"/>
+        </radialGradient>
+        <radialGradient id="gCl" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#8fe388"/><stop offset="74%" stop-color="#1f9d2e"/>
+        </radialGradient>
+      </defs>
+      <g id="world">
+        <g id="bondLayer"></g>
+        <g id="atomLayer"></g>
+        <!-- free hands draw ABOVE atoms so they are never hidden / always grabbable -->
+        <g id="stubLayer"></g>
+        <g id="previewG" style="display:none">
+          <line id="preview" stroke="#ffd34d" stroke-width="4" stroke-dasharray="7 6" stroke-linecap="round"/>
+          <line id="preview2" stroke="#ffd34d" stroke-width="4" stroke-dasharray="7 6" stroke-linecap="round" style="display:none"/>
+          <circle id="previewRing" class="previewRing" style="display:none"></circle>
+          <text id="previewLabel" text-anchor="middle"></text>
+        </g>
+        <g id="scene3d" style="display:none"></g>
+        <g id="fxLayer"></g>
+      </g>
+    </svg>
+
+    <header id="hud" aria-label="お題">
+      <div class="row1">
+        <nav id="levelList" aria-label="お題一覧"></nav>
+        <button id="dexBtn" type="button" aria-label="図鑑を開く" title="図鑑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg><span id="dexBadge">0</span></button>
+        <button id="soundBtn" type="button" aria-label="音のオン・オフ">♪</button>
+        <button id="tutorialBtn" type="button" aria-label="あそび方（チュートリアル）" title="あそび方"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5Z" fill="currentColor" stroke="none"/></svg><span>あそび方</span></button>
+      </div>
+      <div class="row2">
+        <h1 id="targetName" class="maru"></h1>
+        <span id="targetFormula"></span>
+        <span id="prog"></span>
+        <span id="freePill" aria-label="余った手"><span class="dot"></span><span id="freePillText">—</span></span>
+      </div>
+    </header>
+    <div id="rotateHint" aria-hidden="true">↻</div>
+    <div id="cutBadge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.8 20 19M8.5 16.2 20 5"/></svg></div>
+    <div id="trash" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="lid"><path d="M3.5 6.5h17M9.5 6.5v-2a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5v2"/></g><path d="M5.5 6.5l1 13a2 2 0 0 0 2 1.8h7a2 2 0 0 0 2-1.8l1-13M10 10.5v6.5M14 10.5v6.5"/></svg></div>
+
+    <button id="fitBtn" type="button" aria-label="全体を表示" title="全体を表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>全体</span></button>
+    <div id="msg" aria-live="polite"></div>
+    <div id="dexToast" role="button" aria-label="図鑑に登録された。図鑑を開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg><span id="dexToastCount"></span></div>
+
+    <div class="overlay" id="modelOverlay">
+      <div class="sheet" id="modelSheet">
+        <h2 id="modelTitle" class="maru"></h2>
+        <svg id="modelSvg" role="img" aria-label="お手本の構造図"></svg>
+        <p id="modelHint"></p>
+        <div class="btns"><button class="act primary" type="button" data-close="modelOverlay" aria-label="閉じる"><span class="qmark">✕</span></button></div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer id="dock">
+    <div id="dockInner">
+      <section id="toolbar">
+        <div id="actions">
+          <button class="act" id="hintBtn" type="button" aria-label="ヒント（お手本）" title="ヒント（お手本）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4Z"/><text x="12" y="12.4" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="900" fill="currentColor" stroke="none" font-family="Zen Maru Gothic,sans-serif">?</text></svg></button>
+          <button class="act" id="cutBtn" type="button" aria-label="結合を切る" aria-pressed="false" title="結合を切る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.8 20 19M8.5 16.2 20 5"/></svg></button>
+          <button class="act" id="undoBtn" type="button" aria-label="戻す" title="戻す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></button>
+          <button class="act" id="clearBtn" type="button" aria-label="やり直す" title="やり直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.5 3.5v4h-4"/></svg></button>
+        </div>
+      </section>
+
+      <section id="palette" aria-label="材料の原子"></section>
+
+      <section id="clearBar" aria-live="polite">
+        <div class="ttl">
+          <h2 id="clearTitle" class="maru"></h2>
+          <span id="clearFormula"></span>
+        </div>
+        <p id="clearFact"></p>
+        <div class="btns">
+          <button class="act ghostBtn" type="button" id="clearUndoBtn" aria-label="戻す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></button>
+          <button class="act ghostBtn" type="button" id="clearDexBtn" aria-label="図鑑を開く" title="図鑑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg></button>
+          <button class="act primary" type="button" id="nextBtn" aria-label="次のお題へ"><span class="qmark">→</span></button>
+        </div>
+      </section>
+    </div>
+  </footer>
+</div>
+<section id="dexOverlay" role="dialog" aria-modal="true" aria-label="図鑑">
+  <div class="dexHead">
+    <svg class="dexBookIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg>
+    <h2 class="maru">図鑑</h2>
+    <span id="dexCount"></span>
+    <span class="spacer"></span>
+    <button class="dexRoundBtn" type="button" id="dexCloseBtn" aria-label="図鑑を閉じる">✕</button>
+  </div>
+  <div id="dexGrid"></div>
+  <div class="dexFoot"><a href="https://yokobo-ai-lab.vercel.app" target="_blank" rel="noopener noreferrer">© 2026 よこぼのAIラボ</a></div>
+</section>
+
+<section id="dexDetail" role="dialog" aria-modal="true" aria-label="図鑑の分子">
+  <div class="dexHead">
+    <button class="dexRoundBtn" type="button" id="dexBackBtn" aria-label="図鑑に戻る">←</button>
+    <span class="spacer"></span>
+    <button class="dexRoundBtn" type="button" id="dexDetailCloseBtn" aria-label="閉じる">✕</button>
+  </div>
+  <div id="dexStage" aria-label="分子。ドラッグで回せる">
+    <svg id="dexStageSvg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <radialGradient id="dgC" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#707b83"/><stop offset="72%" stop-color="#232a30"/>
+        </radialGradient>
+        <radialGradient id="dgH" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="78%" stop-color="#bfcbd0"/>
+        </radialGradient>
+        <radialGradient id="dgO" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ff8a7a"/><stop offset="74%" stop-color="#c81e1e"/>
+        </radialGradient>
+        <radialGradient id="dgN" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#7db1f2"/><stop offset="74%" stop-color="#1d55b8"/>
+        </radialGradient>
+        <radialGradient id="dgCl" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#8fe388"/><stop offset="74%" stop-color="#1f9d2e"/>
+        </radialGradient>
+      </defs>
+      <g id="dexStageG"></g>
+    </svg>
+    <div id="dexDetailQ" class="maru" aria-hidden="true">?</div>
+    <div id="dexRotateHint" aria-hidden="true">↻</div>
+  </div>
+  <div id="dexInfo">
+    <h2 id="dexDetailName" class="maru"></h2><span id="dexDetailFormula"></span>
+    <p id="dexDetailFact"></p>
+    <button id="dexPlayBtn" type="button" aria-label="このお題を作る" title="このお題を作る">▶</button>
+  </div>
+</section>
+<div id="tutorialLayer" aria-live="polite">
+  <div class="tutRing" id="tutSourceRing"></div>
+  <div class="tutRing" id="tutTargetRing"></div>
+  <div id="tutFinger" aria-hidden="true"><span id="tutBall">H</span><span id="tutTouch"></span></div>
+  <div id="tutCaption"><span id="tutDots" aria-hidden="true">●○○○</span><span id="tutText"></span><button id="tutSkipBtn" type="button" aria-label="スキップ">✕</button><button id="tutNextBtn" type="button" aria-label="お題へ">▶</button></div>
+</div>
+<div id="ghost"></div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+var VALENCE = {C:4, H:1, O:2, N:3, Cl:1};
+var EL_NAME = {C:"炭素", H:"水素", O:"酸素", N:"窒素", Cl:"塩素"};
+var EL_R = {C:30, H:19, O:29, N:29, Cl:30};
+
+/* heavy-atom skeleton; hydrogens are implied by leftover valence */
+var LEVELS = [
+  {name:"水素", hint:"手は1本ずつ",
+   fact:"水素。いちばん軽い分子。手が1本ずつで、握手したらおしまい。",
+   heavy:[["H",36,50],["H",64,50]], bonds:[[0,1,1]],
+   opt3:[[-0.37,0,0],[0.37,0,0]], view3:[0.3,0.42]},
+  {name:"塩化水素", hint:"Clの手は1本",
+   fact:"塩化水素。水に溶けると塩酸になる。Clの手は1本だけ。",
+   heavy:[["H",34,50],["Cl",66,50]], bonds:[[0,1,1]],
+   opt3:[[-0.64,0,0],[0.63,0,0]], view3:[0.32,-0.4]},
+  {name:"水", hint:"OにHを2つ",
+   fact:"水。酸素の手2本に水素が握手。まっすぐじゃなく、104.5°に曲がってる。",
+   heavy:[["O",50,46]], bonds:[],
+   opt3:[[0,0.12,0],[-0.76,-0.47,0],[0.76,-0.47,0]], view3:[0.38,-0.42]},
+  {name:"メタン", hint:"CにHを4つ",
+   fact:"メタンガス。天然ガスの主成分。本当は正四面体で、手前にもHが1つある形。",
+   heavy:[["C",50,50]], bonds:[],
+   opt3:[[0,0,0],[0.63,0.63,0.63],[0.63,-0.63,-0.63],[-0.63,0.63,-0.63],[-0.63,-0.63,0.63]], view3:[0.42,0.55]},
+  {name:"アンモニア", hint:"NにHを3つ",
+   fact:"アンモニア。肥料の原料。本当は三角錐で、Nがてっぺんにいる。",
+   heavy:[["N",50,50]], bonds:[],
+   opt3:[[0,0.28,0],[0,-0.09,0.93],[-0.81,-0.09,-0.47],[0.81,-0.09,-0.47]], view3:[0.32,-0.38]},
+  {name:"酸素", hint:"O同士、二重結合",
+   fact:"酸素。二重結合でしっかり握手してる。空気の約2割。",
+   heavy:[["O",36,50],["O",64,50]], bonds:[[0,1,2]],
+   opt3:[[-0.6,0,0],[0.6,0,0]], view3:[0.34,0.44]},
+  {name:"二酸化炭素", hint:"O=C=O",
+   fact:"二酸化炭素。O=C=O、二重結合が2つ。本当はまっすぐ180°。",
+   heavy:[["O",18,50],["C",50,50],["O",82,50]], bonds:[[0,1,2],[1,2,2]],
+   opt3:[[-1.16,0,0],[0,0,0],[1.16,0,0]], view3:[0.28,0.38]},
+  {name:"窒素", hint:"N同士、三重結合",
+   fact:"窒素。三重結合でがっちり。空気の約8割で、なかなか反応しない。",
+   heavy:[["N",36,50],["N",64,50]], bonds:[[0,1,3]],
+   opt3:[[-0.55,0,0],[0.55,0,0]], view3:[0.3,-0.46]},
+  {name:"エチレン", hint:"C=CにHを4つ",
+   fact:"エチレン。果物を熟させる植物ホルモン。C=Cを中心に、全部が平面で約120°。",
+   heavy:[["C",36,50],["C",64,50]], bonds:[[0,1,2]],
+   opt3:[[-0.67,0,0],[0.67,0,0],[-1.24,0.93,0],[-1.24,-0.93,0],[1.24,0.93,0],[1.24,-0.93,0]], view3:[0.52,0.36]},
+  {name:"アセチレン", hint:"C≡CにHを2つ",
+   fact:"アセチレン。溶接の高温の炎に使われる。H−C≡C−H、本当はまっすぐ180°。",
+   heavy:[["C",38,50],["C",62,50]], bonds:[[0,1,3]],
+   opt3:[[-0.60,0,0],[0.60,0,0],[-1.66,0,0],[1.66,0,0]], view3:[0.30,0.40]},
+  {name:"過酸化水素", hint:"H−O−O−H",
+   fact:"過酸化水素。オキシドールの成分。H−O−O−Hはまっすぐじゃなく、ねじれてる。",
+   heavy:[["O",38,56],["O",62,44]], bonds:[[0,1,1]],
+   opt3:[[-0.72,0,0],[0.72,0,0],[-0.8,0.95,0.0],[0.8,0.35,0.88]], view3:[0.45,0.5]},
+  {name:"メタノール", hint:"C−O−H",
+   fact:"メタノール。燃料にもなるけど毒性あり。C−O−Hは曲がってる。",
+   heavy:[["C",36,56],["O",64,44]], bonds:[[0,1,1]],
+   opt3:[[-0.7,0,0],[0.73,0,0],[-1.06,-0.0,-1.03],[-1.06,0.89,0.51],[-1.06,-0.89,0.51],[1.04,-0.91,0.0]], view3:[0.42,-0.48]},
+  {name:"エタノール", hint:"C−C−O",
+   fact:"エタノール。お酒のアルコール。骨格はジグザグに折れてる。",
+   heavy:[["C",24,62],["C",50,40],["O",76,62]], bonds:[[0,1,1],[1,2,1]],
+   opt3:[[-1.20,0.35,0],[0.15,-0.35,0],[1.20,0.60,0.30],[-1.52,0.52,1.03],[-1.93,-0.28,-0.51],[-1.12,1.31,-0.51],[0.33,-0.78,-0.98],[0.15,-1.13,0.75],[1.92,0.07,0.65]], view3:[0.42,-0.50]},
+  {name:"ホルムアルデヒド", hint:"C=OにHを2つ",
+   fact:"ホルムアルデヒド。水溶液がホルマリン。C=Oを中心に、全部が平面に並ぶ。",
+   heavy:[["C",50,58],["O",50,30]], bonds:[[0,1,2]],
+   opt3:[[0,0,0],[0,1.21,0],[0.95,-0.58,0],[-0.95,-0.58,0]], view3:[0.4,0.36]},
+  {name:"プロパン", hint:"Cを3つつなぐ",
+   fact:"プロパン。LPガスの成分。炭素の鎖はまっすぐじゃなく、ジグザグに折れる。",
+   heavy:[["C",22,62],["C",50,42],["C",78,62]], bonds:[[0,1,1],[1,2,1]],
+   opt3:[[-1.28,-0.5,0],[0,0.36,0],[1.28,-0.5,0],[-1.58,-0.7,-1.03],[-2.08,0.04,0.51],[-1.09,-1.44,0.51],[0.0,1.01,0.87],[0.0,1.01,-0.87],[1.58,-0.7,-1.03],[1.09,-1.44,0.51],[2.08,0.04,0.51]], view3:[0.46,-0.42]},
+  {name:"酢酸", hint:"C(=O)−OH",
+   fact:"酢酸。お酢の酸っぱさの正体。C(=O)−OHの部分は平面に並ぶ。",
+   heavy:[["C",20,64],["C",46,44],["O",70,24],["O",72,64]], bonds:[[0,1,1],[1,2,2],[1,3,1]],
+   opt3:[[-1.35,0,0],[0.15,0,0],[0.75,1.05,0],[0.85,-1.15,0],[-1.71,1.03,0],[-1.71,-0.51,0.89],[-1.71,-0.51,-0.89],[1.72,-0.92,0.25]], view3:[0.48,-0.36]},
+  {name:"アセトン", hint:"真ん中がC=O",
+   fact:"アセトン。除光液の成分。真ん中のC=Oも含めて、骨格は平面に並ぶ。",
+   heavy:[["C",20,64],["C",50,46],["C",80,64],["O",50,20]], bonds:[[0,1,1],[1,2,1],[1,3,2]],
+   opt3:[[-1.36,-0.41,0],[0,0.25,0],[1.36,-0.41,0],[0,1.46,0],[-1.68,-0.57,-1.03],[-2.07,0.23,0.51],[-1.29,-1.37,0.51],[1.68,-0.57,-1.03],[1.29,-1.37,0.51],[2.07,0.23,0.51]], view3:[0.48,0.38]},
+  {name:"ベンゼン", hint:"C6個の輪、二重は1つおき",
+   fact:"ベンゼン。二重結合が交互に並ぶ正六角形で、全部が平面。",
+   heavy:[["C",50,20],["C",76,35],["C",76,65],["C",50,80],["C",24,65],["C",24,35]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1]],
+   opt3:[[0,1.40,0],[1.21,0.70,0],[1.21,-0.70,0],[0,-1.40,0],[-1.21,-0.70,0],[-1.21,0.70,0],[0,2.48,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0]], view3:[0.68,0.30]},
+  {name:"フェノール", hint:"環にOH",
+   fact:"フェノール。ベンゼン環にOHが付いた形。消毒薬の元祖で、OHは環と同じ平面にいる。",
+   heavy:[["C",50,30],["C",74,44],["C",74,72],["C",50,86],["C",26,72],["C",26,44],["O",50,12]], bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1]],
+   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],[0,2.76,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[0.91,3.07,0]], view3:[0.55,-0.34]},
+  {name:"トルエン", hint:"環にC",
+   fact:"トルエン。塗料のシンナーに使われる。環にメチル基が1つ付いた形。",
+   heavy:[["C",50,30],["C",74,44],["C",74,72],["C",50,86],["C",26,72],["C",26,44],["C",50,12]], bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1]],
+   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],[0,2.91,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[-0.0,3.27,-1.03],[0.89,3.27,0.51],[-0.89,3.27,0.51]], view3:[0.52,0.4]},
+  {name:"グルコース", hint:"輪にOH、端にもOH",
+   fact:"グルコース。ブドウ糖。六角形の輪は椅子みたいに折れてて、OHが全部外向きに並ぶ。",
+   heavy:[["C",64,32],["C",80,48],["C",74,70],["C",52,78],["C",36,64],["O",42,42],["O",76,16],["O",96,44],["O",88,82],["O",48,94],["C",18,74],["O",6,58]], bonds:[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,1],[1,7,1],[2,8,1],[3,9,1],[4,10,1],[10,11,1]],
+   opt3:[[0.0,1.41,0.25],[1.22,0.71,-0.25],[1.22,-0.71,0.25],[0.0,-1.41,-0.25],[-1.22,-0.71,0.25],[-1.22,0.71,-0.25],[0.0,2.76,-0.23],[2.39,1.38,0.23],[2.39,-1.38,-0.23],[0.0,-2.76,0.23],[-2.48,-1.43,-0.26],[-2.48,-1.43,1.17],[0.0,1.41,1.34],[1.22,0.71,-1.34],[1.22,-0.71,1.34],[0.0,-1.41,-1.34],[-1.22,-0.71,1.34],[0.0,3.37,0.52],[2.91,1.68,-0.52],[2.91,-1.68,0.52],[0.0,-3.37,-0.52],[-2.48,-0.41,-0.63],[-1.59,-1.95,-0.63],[-3.27,-1.89,1.49]], view3:[0.55,-0.38]},
+  {name:"カフェイン", hint:"六角形＋五角形の輪",
+   fact:"カフェイン。コーヒーの覚醒成分。くっついた2つの輪は、ほぼ平面に並んでる。",
+   heavy:[["C",10,80],["N",26,68],["C",36,84],["N",56,86],["C",50,64],["C",30,48],
+          ["C",38,26],["O",30,8],["N",60,20],["C",68,5],["C",78,36],["O",95,30],
+          ["N",72,60],["C",88,76]],
+   bonds:[[0,1,1],[1,2,1],[1,5,1],[2,3,2],[3,4,1],[4,5,2],[4,12,1],[5,6,1],
+          [6,7,2],[6,8,1],[8,9,1],[8,10,1],[10,11,2],[10,12,1],[12,13,1]],
+   opt3:[[-2.95,1.55,0],[-1.75,0.85,0],[-1.55,2.15,0],[-0.25,2.45,0],[0.20,1.25,0],[-0.55,0.15,0],[-0.15,-1.15,0],[-0.75,-2.15,0],[1.20,-1.35,0],[1.45,-2.75,0],[2.05,-0.25,0],[3.20,-0.65,0],[1.55,1.05,0],[2.65,1.95,0],[-3.55,2.35,0],[-3.65,0.95,0.85],[-3.15,0.75,-0.90],[-2.15,2.95,0],[0.60,-3.30,0],[1.85,-3.55,0.85],[2.15,-2.95,-0.85],[3.65,1.55,0],[3.05,2.85,0.85],[2.75,2.65,-0.90]], view3:[0.58,-0.28]}
+
+];
+
+/* expand a level into full graph (with H nodes) */
+function expandLevel(lv){
+  var nodes = lv.heavy.map(function(h){ return {el:h[0], x:h[1], y:h[2]}; });
+  var bonds = lv.bonds.map(function(b){ return {a:b[0], b:b[1], order:b[2]}; });
+  var used = nodes.map(function(){return 0;});
+  bonds.forEach(function(b){ used[b.a]+=b.order; used[b.b]+=b.order; });
+  nodes.slice().forEach(function(n,i){
+    var free = VALENCE[n.el]-used[i];
+    for(var k=0;k<free;k++){
+      nodes.push({el:"H", x:n.x, y:n.y, parent:i});
+      bonds.push({a:i, b:nodes.length-1, order:1});
+    }
+  });
+  return {nodes:nodes, bonds:bonds};
+}
+LEVELS.forEach(function(lv){
+  lv.graph = expandLevel(lv);
+  lv.counts = {};
+  lv.graph.nodes.forEach(function(n){ lv.counts[n.el]=(lv.counts[n.el]||0)+1; });
+  var total = lv.graph.nodes.length;
+  /* Atom size shrinks as the molecule grows, while the bond stays long:
+     small molecules keep big grabbable atoms, caffeine (24 atoms) gets
+     small atoms with wide gaps so hands stay visible and separable. */
+  if(total<=4){ lv.bondLen=98; lv.rScale=1;    lv.initZoom=1; }
+  else if(total<=6){ lv.bondLen=94; lv.rScale=0.96; lv.initZoom=1; }
+  else if(total<=9){ lv.bondLen=88; lv.rScale=0.88; lv.initZoom=1; }
+  else if(total<=12){ lv.bondLen=82; lv.rScale=0.76; lv.initZoom=0.95; }
+  else if(total<=15){ lv.bondLen=80; lv.rScale=0.68; lv.initZoom=0.90; }
+  else { lv.bondLen=76; lv.rScale=0.60; lv.initZoom=0.82; }
+});
+
+/* ================= state ================= */
+var levelIdx = 0, atoms = [], bonds = [], nextId = 1;
+var selected = null;              /* {type:'atom'|'bond', id} */
+var cleared = {};                 /* levelIdx -> true (the dex; saved on this device) */
+var BENZENE_IDX = -1;
+LEVELS.forEach(function(lv,i){ if(lv.name==="ベンゼン") BENZENE_IDX=i; });
+var ringAnnounced = false;        /* unlock fanfare shown once */
+var ringUsed = false;             /* ring part placed at least once */
+var undoStack = [];
+var view = {k:1, tx:0, ty:0};
+var homeView = {k:1, tx:0, ty:0}; /* the level's initial framing */
+var transientMsg = null, transientUntil = 0, transientTone = "";
+var lastCelebrated = null;
+var soundOn = true;
+var stubTips = [];        /* last rendered free-hand tips {atomId,x,y} for grab hit-testing */
+/* Free-hand motion runs on its own slow clock ("breathing", periods of
+   5-7s). While a finger is on the board the clock eases to a stop, so
+   only the hand being operated reacts; it eases back in on release. */
+var handClock = 0, handSpeed = 1, lastFrameT = 0;
+var fxPulses = [];        /* settle rings {x,y,t0,maxR,color} */
+var fxHands = [];         /* handshake animations {ax,ay,bx,by,t0} */
+var clearBarShown = false;
+var swipeGlowId = null;   /* bond about to be cut by a swipe: it glows first */
+var cutMode = false;      /* scissors mode: tap a bond to weaken/cut it */
+var lastTap = null;       /* for double-tap = fit whole molecule */
+var paletteDrag = null; /* material being dragged from the tray {el,x,y,candidate} */
+var tutorialActive = false, tutorialDone = false, tutorialCompleted = false;
+var tutorialReturnIdx = 0, tutorialLoading = false, tutCycleStart = 0, tutLastKey = "";
+/* tutorial stages: 0 bond an H, 1 cut it with the scissors,
+   2 bond again, 3 add the second H. tutOhAfterCut remembers how many
+   O-H bonds remained right after the cut, so "bond again" is detected
+   from the board state however the player got there. */
+var tutStage = 0, tutOhAfterCut = 0;
+var WATER_IDX = -1;
+LEVELS.forEach(function(lv,i){ if(lv.name==="水") WATER_IDX=i; });
+var optAnim = null;   /* settling into the optimized (real) structure */
+var settled = false;  /* optimized shape reached: physics rests so it stays true */
+/* 3D optimized structure: real coordinates, trackball rotation, depth shading.
+   depthMix 0 = pop building style, 1 = solid ball-and-stick with perspective. */
+var depthMix = 0;
+var rotQ = [1,0,0,0];          /* rotation quaternion [w,x,y,z] */
+var angVel = {x:0, y:0};       /* inertia / intro auto-rotate (rad per frame) */
+var scene3 = null;             /* {cx, cy, S} projection centre + px per angstrom */
+var sceneLayer = null;
+var BASE3 = {C:23, H:13.5, O:22, N:22, Cl:23};
+function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
+
+var boardWrap = document.getElementById("boardWrap");
+var svg = document.getElementById("board");
+var worldG = document.getElementById("world");
+var bondLayer = document.getElementById("bondLayer");
+var stubLayer = document.getElementById("stubLayer");
+var atomLayer = document.getElementById("atomLayer");
+var fxLayer = document.getElementById("fxLayer");
+var previewLine = document.getElementById("preview");
+var previewLine2 = document.getElementById("preview2");
+var previewG = document.getElementById("previewG");
+var previewLabel = document.getElementById("previewLabel");
+var previewRing = document.getElementById("previewRing");
+sceneLayer = document.getElementById("scene3d");
+var atomEls = {};   /* id -> <g> */
+
+function level(){ return LEVELS[levelIdx]; }
+function atomById(id){ for(var i=0;i<atoms.length;i++) if(atoms[i].id===id) return atoms[i]; return null; }
+function usedHands(id){
+  var s=0; bonds.forEach(function(b){ if(b.a===id||b.b===id) s+=b.order; }); return s;
+}
+function freeHands(a){ return VALENCE[a.el]-usedHands(a.id); }
+function radius(a){ return EL_R[a.el]*level().rScale; }
+function placedCounts(){
+  var c={}; atoms.forEach(function(a){ c[a.el]=(c[a.el]||0)+1; }); return c;
+}
+function remaining(el){ return (level().counts[el]||0) - (placedCounts()[el]||0); }
+/* The benzene ring becomes a ready-made part once the benzene stage is
+   cleared by hand. It only shows on later stages (never on benzene
+   itself, where building the ring is the lesson), and placing it spends
+   six carbons from the tray. */
+function ringUnlocked(){ return BENZENE_IDX>=0 && !!cleared[BENZENE_IDX]; }
+function ringAvailableHere(){ return ringUnlocked() && levelIdx>BENZENE_IDX; }
+function ringPlaceable(){ return ringAvailableHere() && remaining("C")>=6; }
+function boardSize(){ var r=boardWrap.getBoundingClientRect(); return {w:r.width, h:r.height}; }
+function screenToWorld(cx, cy){
+  var r = boardWrap.getBoundingClientRect();
+  return {x:(cx-r.left-view.tx)/view.k, y:(cy-r.top-view.ty)/view.k};
+}
+function components(){
+  var parent={};
+  atoms.forEach(function(a){ parent[a.id]=a.id; });
+  function find(x){ while(parent[x]!==x){ parent[x]=parent[parent[x]]; x=parent[x]; } return x; }
+  bonds.forEach(function(b){ parent[find(b.a)]=find(b.b); });
+  var groups={};
+  atoms.forEach(function(a){ var r=find(a.id); (groups[r]=groups[r]||[]).push(a.id); });
+  return Object.keys(groups).map(function(k){ return groups[k]; });
+}
+function formulaHTML(counts){
+  var rest=Object.keys(counts).filter(function(e){
+    return counts[e] && e!=="C" && e!=="H";
+  }).sort();
+  var order = counts.C ? ["C"].concat(counts.H?["H"]:[], rest)
+          : (counts.N && counts.H && !counts.O && !counts.Cl) ? ["N","H"]
+          : (counts.H?["H"]:[]).concat(rest);
+  return order.map(function(e){
+    return e + (counts[e]>1 ? "<sub>"+counts[e]+"</sub>" : "");
+  }).join("");
+}
+
+function componentOf(id){
+  var seen={}, stack=[id], out=[];
+  while(stack.length){
+    var cur=stack.pop();
+    if(seen[cur]) continue;
+    seen[cur]=true; out.push(cur);
+    bonds.forEach(function(b){
+      if(b.a===cur) stack.push(b.b);
+      else if(b.b===cur) stack.push(b.a);
+    });
+  }
+  return out;
+}
+function distPointSeg(px,py,x1,y1,x2,y2){
+  var dx=x2-x1, dy=y2-y1, len2=dx*dx+dy*dy||1;
+  var t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/len2));
+  return Math.hypot(px-(x1+dx*t), py-(y1+dy*t));
+}
+function bondScreenEnds(b){
+  var A=atomById(b.a), B=atomById(b.b), r=boardWrap.getBoundingClientRect();
+  if(!A||!B) return null;
+  return {x1:A.x*view.k+view.tx+r.left, y1:A.y*view.k+view.ty+r.top,
+          x2:B.x*view.k+view.tx+r.left, y2:B.y*view.k+view.ty+r.top};
+}
+/* Grabbing is generous: the target is much wider than the drawn ball
+   (small caffeine atoms stay grabbable) and the nearest atom wins. */
+function nearestAtomScreen(cx,cy){
+  var r=boardWrap.getBoundingClientRect(), best=null, bestScore=1e9;
+  atoms.forEach(function(a){
+    var d=Math.hypot(a.x*view.k+view.tx+r.left-cx, a.y*view.k+view.ty+r.top-cy);
+    var grabR=Math.max(radius(a)*view.k+18, 33);
+    if(d<grabR && d-grabR<bestScore){ bestScore=d-grabR; best={atom:a, d:d, grabR:grabR}; }
+  });
+  return best;
+}
+function nearestBondScreen(cx,cy){
+  var best=null, bestD=1e9;
+  bonds.forEach(function(b){
+    var e=bondScreenEnds(b); if(!e) return;
+    var d=distPointSeg(cx,cy,e.x1,e.y1,e.x2,e.y2);
+    if(d<bestD){ bestD=d; best={bond:b, d:d}; }
+  });
+  return best;
+}
+function setCutMode(on){
+  cutMode=!!on;
+  boardWrap.classList.toggle("cutMode",cutMode);
+  var btn=document.getElementById("cutBtn");
+  if(btn){ btn.classList.toggle("on",cutMode); btn.setAttribute("aria-pressed",cutMode?"true":"false"); }
+  if(cutMode) selected=null;
+  updateHUD();
+}
+
+/* ================= sound ================= */
+var audioCtx = null;
+function tone(freq, dur, type, vol, delay){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (delay||0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||"sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol||0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  }catch(e){}
+}
+function sndSpawn(){ tone(520,.09,"triangle",.07); }
+function sndBond(){ tone(660,.1,"sine",.12); tone(990,.14,"sine",.1,.05); }
+function sndBad(){ tone(160,.16,"square",.05); }
+function sndClear(){ [523,659,784,1047].forEach(function(f,i){ tone(f,.28,"triangle",.13,i*.11); }); }
+
+/* ================= undo ================= */
+function snapshot(){ return JSON.stringify({atoms:atoms, bonds:bonds, nextId:nextId}); }
+function pushUndo(snap){ undoStack.push(snap||snapshot()); if(undoStack.length>60) undoStack.shift(); }
+function restore(snap){
+  var s = JSON.parse(snap);
+  atoms = s.atoms; bonds = s.bonds; nextId = s.nextId;
+  selected = null; optAnim = null; settled = false; depthMix = 0; angVel = {x:0,y:0};
+  cutMode=false; boardWrap.classList.remove("cutMode","showTrash","overTrash");
+  syncAtomEls(); updateHUD(); checkCelebrate();
+}
+
+/* ================= graph isomorphism ================= */
+function buildAdj(nodes, bondList, idOf){
+  var adj = {};
+  nodes.forEach(function(n){ adj[idOf(n)] = {}; });
+  bondList.forEach(function(b){ adj[b.a][b.b]=b.order; adj[b.b][b.a]=b.order; });
+  return adj;
+}
+function isomorphic(curNodes, curBonds, tgtNodes, tgtBonds){
+  var r=findIsomorphisms(curNodes, curBonds, tgtNodes, tgtBonds, 1);
+  return r.length ? r[0] : false;
+}
+/* all mappings current-id -> target-index (up to limit); symmetry gives several */
+function findIsomorphisms(curNodes, curBonds, tgtNodes, tgtBonds, limit){
+  if(curNodes.length!==tgtNodes.length || curBonds.length!==tgtBonds.length) return [];
+  var adjC = buildAdj(curNodes, curBonds, function(n){return n.id;});
+  var tNodes = tgtNodes.map(function(n,i){ return {id:i, el:n.el}; });
+  var adjT = {};
+  tNodes.forEach(function(n){ adjT[n.id]={}; });
+  tgtBonds.forEach(function(b){ adjT[b.a][b.b]=b.order; adjT[b.b][b.a]=b.order; });
+
+  function sig(nodes, adj, id){
+    var nb = Object.keys(adj[id]);
+    var w = nb.reduce(function(s,k){return s+adj[id][k];},0);
+    var els = nb.map(function(k){
+      var n = nodes.filter(function(x){return x.id===+k;})[0];
+      return n.el+adj[id][k];
+    }).sort().join(",");
+    return nb.length+"|"+w+"|"+els;
+  }
+  var cSig={}, tSig={};
+  curNodes.forEach(function(n){ cSig[n.id]=sig(curNodes,adjC,n.id); });
+  tNodes.forEach(function(n){ tSig[n.id]=sig(tNodes,adjT,n.id); });
+  var cand = {};
+  for(var i=0;i<curNodes.length;i++){
+    var cn = curNodes[i];
+    cand[cn.id] = tNodes.filter(function(tn){
+      return tn.el===cn.el && tSig[tn.id]===cSig[cn.id];
+    }).map(function(tn){return tn.id;});
+    if(!cand[cn.id].length) return [];
+  }
+  var mapC2T={}, usedT={};
+  function pickNext(){
+    var best=null, bestScore=1e9;
+    curNodes.forEach(function(n){
+      if(mapC2T[n.id]!==undefined) return;
+      var mappedNb = Object.keys(adjC[n.id]).filter(function(k){return mapC2T[k]!==undefined;}).length;
+      var score = cand[n.id].length - mappedNb*100;
+      if(score<bestScore){ bestScore=score; best=n; }
+    });
+    return best;
+  }
+  function consistent(cId, tId){
+    var nb = Object.keys(adjC[cId]);
+    for(var i=0;i<nb.length;i++){
+      var mt = mapC2T[nb[i]];
+      if(mt!==undefined && adjT[tId][mt]!==adjC[cId][nb[i]]) return false;
+    }
+    /* also: target neighbours already used must correspond */
+    var tnb = Object.keys(adjT[tId]);
+    for(var j=0;j<tnb.length;j++){
+      if(usedT[tnb[j]]){
+        var found=false;
+        for(var k=0;k<nb.length;k++) if(mapC2T[nb[k]]===+tnb[j]) found=true;
+        if(!found) return false;
+      }
+    }
+    return true;
+  }
+  var results=[];
+  function bt(mapped){
+    if(mapped===curNodes.length){
+      var copy={}; Object.keys(mapC2T).forEach(function(k){ copy[k]=mapC2T[k]; });
+      results.push(copy);
+      return results.length>=limit;
+    }
+    var n = pickNext();
+    for(var i=0;i<cand[n.id].length;i++){
+      var tId = cand[n.id][i];
+      if(usedT[tId]) continue;
+      if(!consistent(n.id,tId)) continue;
+      mapC2T[n.id]=tId; usedT[tId]=true;
+      if(bt(mapped+1)) return true;
+      delete mapC2T[n.id]; delete usedT[tId];
+    }
+    return false;
+  }
+  bt(0);
+  return results;
+}
+function clearMappings(limit){
+  var lv = level();
+  if(atoms.length!==lv.graph.nodes.length) return null;
+  if(atoms.some(function(a){ return freeHands(a)!==0; })) return null;
+  if(components().length!==1) return null;
+  var maps=findIsomorphisms(atoms, bonds, lv.graph.nodes, lv.graph.bonds, limit||1);
+  return maps.length ? maps : null;
+}
+function isClear(){ return !!clearMappings(1); }
+function heavySkeletonMatches(){
+  var lv = level();
+  var curHeavy = atoms.filter(function(a){ return a.el!=="H"; });
+  var tgtHeavy = lv.graph.nodes.filter(function(n){ return n.el!=="H"; });
+  if(curHeavy.length!==tgtHeavy.length || !curHeavy.length) return false;
+  var heavyIds = {};
+  curHeavy.forEach(function(a){ heavyIds[a.id]=true; });
+  var curB = bonds.filter(function(b){ return heavyIds[b.a]&&heavyIds[b.b]; });
+  /* target heavy bonds use original indices; remap */
+  var idxMap = {}, ti=0;
+  lv.graph.nodes.forEach(function(n,i){ if(n.el!=="H") idxMap[i]=ti++; });
+  var tgtB = lv.graph.bonds.filter(function(b){
+    return lv.graph.nodes[b.a].el!=="H" && lv.graph.nodes[b.b].el!=="H";
+  }).map(function(b){ return {a:idxMap[b.a], b:idxMap[b.b], order:b.order}; });
+  return isomorphic(curHeavy, curB, tgtHeavy, tgtB);
+}
+
+/* ================= free-direction helper ================= */
+function freeDirections(cx, cy, bondDirs, count){
+  if(count<=0) return [];
+  if(!bondDirs.length){
+    var starts = {1:[-90],2:[140,40],3:[-90,30,150],4:[45,135,225,315]};
+    var arr = starts[count] || [];
+    if(arr.length===count) return arr.map(function(d){ return d*Math.PI/180; });
+    var out=[]; for(var i=0;i<count;i++) out.push(-Math.PI/2 + i*2*Math.PI/count);
+    return out;
+  }
+  var chosen=[];
+  for(var k=0;k<count;k++){
+    var best=null, bestScore=-1;
+    for(var deg=0;deg<360;deg+=6){
+      var rad=deg*Math.PI/180, minD=1e9;
+      bondDirs.concat(chosen).forEach(function(d){
+        var diff=Math.abs(((rad-d)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
+        if(diff<minD) minD=diff;
+      });
+      if(minD>bestScore){ bestScore=minD; best=rad; }
+    }
+    chosen.push(best);
+  }
+  return chosen;
+}
+function bondDirsOf(a){
+  var dirs=[];
+  bonds.forEach(function(b){
+    var other=null;
+    if(b.a===a.id) other=atomById(b.b);
+    else if(b.b===a.id) other=atomById(b.a);
+    if(other) dirs.push(Math.atan2(other.y-a.y, other.x-a.x));
+  });
+  return dirs;
+}
+
+/* ================= rendering ================= */
+var SVGNS="http://www.w3.org/2000/svg";
+function syncAtomEls(){
+  var seen={};
+  atoms.forEach(function(a){
+    seen[a.id]=true;
+    if(atomEls[a.id]) return;
+    var g=document.createElementNS(SVGNS,"g");
+    g.setAttribute("class","atom");
+    g.dataset.id=a.id;
+    var r=radius(a);
+    g.innerHTML =
+      '<circle class="selring" r="'+(r+7)+'"></circle>'+
+      '<g class="wob" style="animation-delay:'+(-(a.id%7)*0.37)+'s">'+
+        '<circle r="'+r+'" fill="url(#g'+a.el+')" stroke="rgba(0,0,0,.35)" stroke-width="1.2"></circle>'+
+        '<ellipse cx="'+(-r*0.34)+'" cy="'+(-r*0.42)+'" rx="'+(r*0.34)+'" ry="'+(r*0.2)+'" fill="rgba(255,255,255,.5)"></ellipse>'+
+        '<text text-anchor="middle" dy="0.36em" font-size="'+(r*(a.el.length>1?0.6:0.92))+'" fill="'+(a.el==="H"?"#33424a":"#ffffff")+'">'+a.el+'</text>'+
+      '</g>'+
+      '<circle class="hit" r="'+(r+9)+'" fill="transparent"></circle>';
+    atomLayer.appendChild(g);
+    atomEls[a.id]=g;
+  });
+  Object.keys(atomEls).forEach(function(id){
+    if(!seen[id]){ atomEls[id].remove(); delete atomEls[id]; }
+  });
+}
+function bondLinesHTML(b, sel){
+  var A=atomById(b.a), B=atomById(b.b);
+  if(!A||!B) return "";
+  var dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||1;
+  var ux=dx/d, uy=dy/d, px=-uy, py=ux;
+  var trimA=radius(A)*0.82, trimB=radius(B)*0.82;
+  var x1=A.x+ux*trimA, y1=A.y+uy*trimA, x2=B.x-ux*trimB, y2=B.y-uy*trimB;
+  var html="";
+  if(b.id===swipeGlowId)
+    html+='<line class="bondGlow" stroke-width="13" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+  if(sel) html+='<line class="bondSel" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+  var offs = b.order===1?[0] : b.order===2?[-4.6,4.6] : [-7,0,7];
+  var w = b.order===1?6.5:4.6;
+  /* a bond being pulled apart thins and reddens before it breaks */
+  var stretchStyle="";
+  if(drag && drag.kind==="atom" && (b.a===drag.atomId||b.b===drag.atomId)){
+    var ratio=d/(level().bondLen*(1-0.09*(b.order-1)));
+    if(ratio>1.1){
+      w=Math.max(2.2, w-(ratio-1)*5);
+      stretchStyle=' stroke="'+(ratio>1.35?"#ff5e45":"#ffb02e")+'"';
+    }
+  }
+  var fade=(drag && drag.kind==="atom" && drag.trashArmed &&
+            drag.deleteSet && drag.deleteSet[b.a] && drag.deleteSet[b.b]) ? " bondFade" : "";
+  offs.forEach(function(o){
+    html+='<line class="bondLine'+fade+'"'+stretchStyle+' stroke-width="'+w+'" x1="'+(x1+px*o)+'" y1="'+(y1+py*o)+
+          '" x2="'+(x2+px*o)+'" y2="'+(y2+py*o)+'"/>';
+  });
+  var hitW=Math.max(26, 38*level().rScale);
+  html+='<line class="bondHit" stroke-width="'+hitW+'" data-bond="'+b.id+'" x1="'+A.x+'" y1="'+A.y+'" x2="'+B.x+'" y2="'+B.y+'"/>';
+  return html;
+}
+function dispR(a){
+  var p = a._p || 1;
+  var r3 = BASE3[a.el] * (level().rScale < 1 ? 0.85 : 1) * p;
+  return radius(a) + (r3 - radius(a)) * depthMix;
+}
+function lerpCol(c1, c2, t){
+  return "rgb("+Math.round(c1[0]+(c2[0]-c1[0])*t)+","+Math.round(c1[1]+(c2[1]-c1[1])*t)+","+Math.round(c1[2]+(c2[2]-c1[2])*t)+")";
+}
+/* solid mode: bonds and atoms painter-sorted by depth, nearer = bigger/brighter */
+function renderScene3D(){
+  var items = [];
+  bonds.forEach(function(b){
+    var A = atomById(b.a), B = atomById(b.b);
+    if(A && B) items.push({z:((A._z||0)+(B._z||0))/2, bond:b, A:A, B:B});
+  });
+  atoms.forEach(function(a){ items.push({z:(a._z||0), atom:a}); });
+  items.sort(function(p,q){ return p.z - q.z; });
+  var html = "";
+  items.forEach(function(it){
+    if(it.bond){
+      var b = it.bond, A = it.A, B = it.B;
+      var dx = B.x-A.x, dy = B.y-A.y, d = Math.hypot(dx,dy) || 1;
+      var ux = dx/d, uy = dy/d, px = -uy, py = ux;
+      var tA = dispR(A)*0.82, tB = dispR(B)*0.82;
+      var x1 = A.x+ux*tA, y1 = A.y+uy*tA, x2 = B.x-ux*tB, y2 = B.y-uy*tB;
+      var pAvg = ((A._p||1)+(B._p||1))/2;
+      var offs = b.order===1 ? [0] : b.order===2 ? [-4.6,4.6] : [-7,0,7];
+      var wPop = b.order===1 ? 6.5 : 4.6;
+      var w = wPop + ((b.order===1?8:5.2)*pAvg - wPop) * depthMix;
+      var depthT = Math.max(0, Math.min(1, 0.5 + it.z*0.24));
+      var col = lerpCol([207,221,226], lerpCol([96,120,132],[232,242,245],depthT).match(/\d+/g).map(Number), depthMix);
+      offs.forEach(function(o){
+        var oo = o * (0.75 + 0.25*pAvg);
+        html += '<line stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round" x1="'+(x1+px*oo)+'" y1="'+(y1+py*oo)+
+                '" x2="'+(x2+px*oo)+'" y2="'+(y2+py*oo)+'"/>';
+      });
+    }else{
+      var a = it.atom, r = dispR(a), z = a._z || 0;
+      var shade = depthMix * Math.max(0, Math.min(0.50, 0.22 - z*0.20));
+      var hi = 0.5 + depthMix * (Math.max(-1, Math.min(1, z))*0.22 - 0.08);
+      html += '<g transform="translate('+a.x+','+a.y+')">'+
+        '<circle r="'+r+'" fill="url(#g'+a.el+')" stroke="rgba(0,0,0,.35)" stroke-width="1.2"></circle>'+
+        (shade > 0.01 ? '<circle r="'+r+'" fill="#04141c" opacity="'+shade.toFixed(3)+'"></circle>' : '')+
+        '<ellipse cx="'+(-r*0.34)+'" cy="'+(-r*0.42)+'" rx="'+(r*0.34)+'" ry="'+(r*0.2)+'" fill="rgba(255,255,255,'+hi.toFixed(3)+')"></ellipse>'+
+        '<text text-anchor="middle" dy="0.36em" font-size="'+(r*(a.el==="H"?1.0:a.el.length>1?0.62:0.92))+
+        '" font-family="Zen Maru Gothic,sans-serif" font-weight="900" fill="'+(a.el==="H"?"#33424a":"#ffffff")+'">'+a.el+'</text></g>';
+    }
+  });
+  sceneLayer.innerHTML = html;
+}
+function renderFrame(){
+  var now = Date.now();
+  var dt = lastFrameT ? Math.min(50, now-lastFrameT) : 16;
+  lastFrameT = now;
+  var touching = !!(drag || pinch);
+  boardWrap.classList.toggle("touching", touching);
+  handSpeed += ((touching ? 0 : 1) - handSpeed) * Math.min(1, dt/220);
+  handClock += dt * handSpeed;
+  var ht = handClock;
+  worldG.setAttribute("transform","translate("+view.tx+","+view.ty+") scale("+view.k+")");
+  var solid = depthMix > 0.001;
+  sceneLayer.style.display = solid ? "" : "none";
+  bondLayer.style.display = solid ? "none" : "";
+  stubLayer.style.display = solid ? "none" : "";
+  atomLayer.style.display = solid ? "none" : "";
+  if(solid) renderScene3D();
+  var bh="";
+  bonds.forEach(function(b){
+    bh+=bondLinesHTML(b, selected&&selected.type==="bond"&&selected.id===b.id);
+  });
+  bondLayer.innerHTML=bh;
+
+  /* --- free hands: yellow dotted hands that sway, reach and grasp --- */
+  var cand = (drag && drag.candidate) ? drag.candidate : null;
+  var candSrcId = drag ? (drag.kind==="trace" ? drag.atomId : drag.kind==="atom" ? drag.atomId : null) : null;
+  var sh=""; stubTips=[];
+  atoms.forEach(function(a){
+    var free=freeHands(a);
+    if(free<=0) return;
+    if(drag && drag.kind==="atom" && drag.trashArmed && drag.deleteSet && drag.deleteSet[a.id]) return;
+    var r=radius(a);
+    var dirs=freeDirections(a.x,a.y,bondDirsOf(a),free);
+    /* nearest atom that also has a free hand: one hand reaches for it */
+    var reach=null, reachD=1e9;
+    atoms.forEach(function(o){
+      if(o.id===a.id || freeHands(o)<=0) return;
+      var d=Math.hypot(o.x-a.x,o.y-a.y);
+      if(d<reachD){ reachD=d; reach=o; }
+    });
+    var reachIdx=-1, reachDir=0, reachAmt=0;
+    var reachRange=level().bondLen*2.1;
+    if(reach && reachD<reachRange){
+      reachDir=Math.atan2(reach.y-a.y, reach.x-a.x);
+      var bestDiff=1e9;
+      dirs.forEach(function(d,i){
+        var diff=Math.abs(((d-reachDir)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
+        if(diff<bestDiff){ bestDiff=diff; reachIdx=i; }
+      });
+      reachAmt=Math.max(0, Math.min(1,(reachRange-reachD)/(reachRange*0.72)));
+    }
+    /* ease the reach in/out so a hand drifts toward its partner
+       instead of stretching and snapping back with every wobble */
+    a._reachSm=(a._reachSm||0)+(reachAmt-(a._reachSm||0))*(touching?0.02:0.045);
+    reachAmt=a._reachSm;
+    /* while dragging toward a candidate, both hands stretch to meet in the middle */
+    var meet=null;
+    if(cand && cand.valid && (a.id===candSrcId || a.id===cand.id)){
+      var other=atomById(a.id===candSrcId ? cand.id : candSrcId);
+      if(other) meet=other;
+    }
+    dirs.forEach(function(dir,i){
+      var phase=a.id*1.37+i*2.1;
+      var sway=Math.sin(ht/1150+phase)*0.07;
+      var ang=dir+sway;
+      var ext=Math.max(15, 26*level().rScale);
+      var len=r+ext+Math.sin(ht/980+phase*1.7)*1.6;
+      var reaching=false;
+      if(i===reachIdx && reachAmt>0.01){
+        /* blend toward the partner and stretch a little, more as it gets closer */
+        var diff=((reachDir-ang)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI;
+        ang+=diff*(0.18+0.5*reachAmt);
+        len+=reachAmt*9;
+        reaching=reachAmt>0.35;
+      }
+      var tipX=a.x+Math.cos(ang)*len, tipY=a.y+Math.sin(ang)*len;
+      if(meet && i===(reachIdx>=0?reachIdx:0)){
+        var mx=(a.x+meet.x)/2, my=(a.y+meet.y)/2;
+        ang=Math.atan2(my-a.y,mx-a.x);
+        tipX=mx; tipY=my; reaching=true;
+        len=Math.hypot(mx-a.x,my-a.y);
+      }
+      var sx=a.x+Math.cos(ang)*(r*0.82), sy=a.y+Math.sin(ang)*(r*0.82);
+      /* curved dotted arm, bending as it sways */
+      var bend=Math.sin(ht/1080+phase)*2.6;
+      var cxp=(sx+tipX)/2-Math.sin(ang)*bend, cyp=(sy+tipY)/2+Math.cos(ang)*bend;
+      var grasp=5.2+1.2*level().rScale+Math.sin(ht/820+phase*2.3)*0.6; /* hand slowly opens and closes */
+      sh+='<path class="stub'+(reaching?" reaching":"")+'" d="M'+sx+','+sy+' Q'+cxp+','+cyp+' '+tipX+','+tipY+'"/>'+
+          '<circle class="stubHand'+(reaching?" reaching":"")+'" cx="'+tipX+'" cy="'+tipY+'" r="'+grasp+'"/>';
+      stubTips.push({atomId:a.id, x:tipX, y:tipY});
+    });
+  });
+  stubLayer.innerHTML=sh;
+
+  atoms.forEach(function(a){
+    var g=atomEls[a.id]; if(!g) return;
+    g.setAttribute("transform","translate("+a.x+","+a.y+")");
+    var free=freeHands(a);
+    g.classList.toggle("unstable", free>0);
+    g.classList.toggle("unstable2", free>=3);
+    g.classList.toggle("selected", !!(selected&&selected.type==="atom"&&selected.id===a.id));
+    g.classList.toggle("toTrash", !!(drag&&drag.kind==="atom"&&drag.trashArmed&&drag.deleteSet&&drag.deleteSet[a.id]));
+    g.classList.toggle("pulling", !!(drag&&drag.kind==="atom"&&drag.atomId===a.id&&(drag.single||drag.maxStretch>1.25)));
+  });
+
+  /* --- fx: handshakes (two hands closing) and settle rings --- */
+  var fh="";
+  fxHands=fxHands.filter(function(h){ return now-h.t0<520; });
+  fxHands.forEach(function(h){
+    var t=Math.max(0,Math.min(1,(now-h.t0)/520)), e=1-Math.pow(1-t,3);
+    var mx=(h.ax+h.bx)/2, my=(h.ay+h.by)/2;
+    var x1=h.ax+(mx-h.ax)*e, y1=h.ay+(my-h.ay)*e;
+    var x2=h.bx+(mx-h.bx)*e, y2=h.by+(my-h.by)*e;
+    var rr=7-3.5*e, op=1-t*0.85;
+    fh+='<circle class="fxHand" opacity="'+op+'" cx="'+x1+'" cy="'+y1+'" r="'+rr+'"/>'+
+        '<circle class="fxHand" opacity="'+op+'" cx="'+x2+'" cy="'+y2+'" r="'+rr+'"/>';
+  });
+  fxPulses=fxPulses.filter(function(p){ return now-p.t0<650; });
+  fxPulses.forEach(function(p){
+    var t=Math.max(0,Math.min(1,(now-p.t0)/650)), e=1-Math.pow(1-t,2);
+    fh+='<circle class="fxRing" stroke="'+(p.color||"#ffd34d")+'" stroke-width="'+(3.2*(1-t)+0.6)+
+        '" opacity="'+(0.85*(1-t))+'" cx="'+p.x+'" cy="'+p.y+'" r="'+(10+(p.maxR-10)*e)+'"/>';
+  });
+  fxLayer.innerHTML=fh;
+
+  /* --- drag preview --- */
+  var showPreview=false;
+  previewRing.style.display="none";
+  if(paletteDrag && paletteDrag.candidate){
+    /* material held over an atom: the ring + label promise exactly what
+       releasing will do (bond, or not when the hands are full) */
+    var PC=paletteDrag.candidate, PB=atomById(PC.id);
+    if(PB){
+      var pcol=PC.valid?"#ffd34d":"#ff6b5e";
+      var pdx=PB.x-paletteDrag.x, pdy=PB.y-paletteDrag.y, pd=Math.hypot(pdx,pdy)||1;
+      previewLine.setAttribute("x1",paletteDrag.x); previewLine.setAttribute("y1",paletteDrag.y);
+      previewLine.setAttribute("x2",PB.x); previewLine.setAttribute("y2",PB.y);
+      previewLine.setAttribute("stroke",pcol);
+      previewLine2.style.display="none";
+      previewRing.setAttribute("cx",PB.x); previewRing.setAttribute("cy",PB.y);
+      previewRing.setAttribute("r",radius(PB)+9);
+      previewRing.setAttribute("stroke",pcol);
+      previewRing.style.display="";
+      previewLabel.textContent=PC.valid ? "離すとつながる" : (PC.blockedText || "手がいっぱい");
+      if(pd<12){
+        previewLabel.setAttribute("x",PB.x);
+        previewLabel.setAttribute("y",PB.y-radius(PB)-20/Math.max(view.k,0.6));
+      }else{
+        previewLabel.setAttribute("x",(paletteDrag.x+PB.x)/2+(-pdy/pd)*36);
+        previewLabel.setAttribute("y",(paletteDrag.y+PB.y)/2+(pdx/pd)*36);
+      }
+      previewLabel.setAttribute("font-size",15/Math.max(view.k,0.6));
+      showPreview=true;
+    }
+  }else if(drag && drag.kind==="trace"){
+    var A=atomById(drag.atomId);
+    if(A){
+      var ex=drag.x, ey=drag.y, col="#ffd34d", label="";
+      if(cand){
+        var B=atomById(cand.id);
+        if(B){
+          ex=(A.x+B.x)/2; ey=(A.y+B.y)/2;
+          col=cand.valid?"#ffd34d":"#ff6b5e";
+          label=!cand.valid
+            ? (cand.blockedText || (cand.type==="strengthen"&&cand.order>=3 ? "もう三重" : "手がいっぱい"))
+            : cand.type==="strengthen"
+              ? (cand.order===1?"二重結合！":"三重結合！")
+              : "つながる！";
+          /* the new line-to-be, offset beside the existing bond when strengthening */
+          var dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||1;
+          var px=-dy/d, py=dx/d;
+          var off=cand.type==="strengthen" ? (cand.order===1?5.5:7) : 0;
+          previewLine2.setAttribute("x1",A.x+px*off); previewLine2.setAttribute("y1",A.y+py*off);
+          previewLine2.setAttribute("x2",B.x+px*off); previewLine2.setAttribute("y2",B.y+py*off);
+          previewLine2.setAttribute("stroke",col);
+          previewLine2.style.display="";
+          previewLabel.setAttribute("x",(A.x+B.x)/2+px*30);
+          previewLabel.setAttribute("y",(A.y+B.y)/2+py*30);
+          previewRing.setAttribute("cx",B.x); previewRing.setAttribute("cy",B.y);
+          previewRing.setAttribute("r",radius(B)+9);
+          previewRing.setAttribute("stroke",col);
+          previewRing.style.display="";
+        }
+      }else{
+        previewLine2.style.display="none";
+        previewLabel.setAttribute("x",ex);
+        previewLabel.setAttribute("y",ey-24/Math.max(view.k,0.6));
+      }
+      /* the pulled hand itself: dotted arm from the atom to the fingertip point */
+      previewLine.setAttribute("x1",A.x); previewLine.setAttribute("y1",A.y);
+      previewLine.setAttribute("x2",ex); previewLine.setAttribute("y2",ey);
+      previewLine.setAttribute("stroke",col);
+      previewLabel.textContent=label;
+      previewLabel.setAttribute("font-size",15/Math.max(view.k,0.6));
+      showPreview=true;
+    }
+  }else if(drag && drag.kind==="atom" && cand){
+    var A2=atomById(drag.atomId), B2=atomById(cand.id);
+    if(A2&&B2){
+      var col2=cand.valid?"#ffd34d":"#ff6b5e";
+      var dx2=B2.x-A2.x, dy2=B2.y-A2.y, d2=Math.hypot(dx2,dy2)||1;
+      var px2=-dy2/d2, py2=dx2/d2;
+      var off2=cand.type==="strengthen"?5.5:0;
+      previewLine.setAttribute("x1",A2.x+px2*off2); previewLine.setAttribute("y1",A2.y+py2*off2);
+      previewLine.setAttribute("x2",B2.x+px2*off2); previewLine.setAttribute("y2",B2.y+py2*off2);
+      previewLine.setAttribute("stroke",col2);
+      if(cand.type==="strengthen"){
+        previewLine2.setAttribute("x1",A2.x-px2*off2); previewLine2.setAttribute("y1",A2.y-py2*off2);
+        previewLine2.setAttribute("x2",B2.x-px2*off2); previewLine2.setAttribute("y2",B2.y-py2*off2);
+        previewLine2.setAttribute("stroke",col2);
+        previewLine2.style.display="";
+        previewLabel.textContent=!cand.valid
+          ? (cand.blockedText || (cand.order>=3?"もう三重":"手がいっぱい"))
+          : drag.armed ? (cand.order===1?"二重結合！":"三重結合！")
+          : "そのまま…";
+      }else{
+        previewLine2.style.display="none";
+        previewLabel.textContent=!cand.valid ? (cand.blockedText || "手がいっぱい")
+          : drag.armed ? "離すとつながる" : "そのまま…";
+      }
+      previewLabel.setAttribute("x",(A2.x+B2.x)/2+px2*28);
+      previewLabel.setAttribute("y",(A2.y+B2.y)/2+py2*28);
+      previewRing.setAttribute("cx",B2.x); previewRing.setAttribute("cy",B2.y);
+      previewRing.setAttribute("r",radius(B2)+9);
+      previewRing.setAttribute("stroke",col2);
+      previewRing.style.display="";
+      previewLabel.setAttribute("font-size",15/Math.max(view.k,0.6));
+      showPreview=true;
+    }
+  }
+  /* swipe-to-cut preview: the bond glows and says what the swipe will do */
+  if(!showPreview && swipeGlowId!==null){
+    var gb=bonds.filter(function(x){return x.id===swipeGlowId;})[0];
+    if(gb){
+      var GA=atomById(gb.a), GB=atomById(gb.b);
+      if(GA&&GB){
+        previewLine.style.display="none";
+        previewLine2.style.display="none";
+        previewLabel.textContent=gb.order>1 ? "弱くなる" : "切れる";
+        previewLabel.setAttribute("x",(GA.x+GB.x)/2);
+        previewLabel.setAttribute("y",(GA.y+GB.y)/2-20/Math.max(view.k,0.6));
+        previewLabel.setAttribute("font-size",14/Math.max(view.k,0.6));
+        showPreview=true;
+      }
+    }
+  }
+  if(!showPreview && drag && drag.kind==="atom" && (drag.maxStretch>1.28 || drag.single)){
+    var PA=atomById(drag.atomId);
+    if(PA){
+      previewLine.style.display="none";
+      previewLine2.style.display="none";
+      previewLabel.textContent=drag.maxStretch>1.28 ? "切れる！" : "1個だけ";
+      previewLabel.setAttribute("x",PA.x);
+      previewLabel.setAttribute("y",PA.y-radius(PA)-18/Math.max(view.k,0.6));
+      previewLabel.setAttribute("font-size",15/Math.max(view.k,0.6));
+      showPreview=true;
+    }
+  }
+  if(showPreview && ((drag && (drag.kind==="trace"||drag.kind==="atom") && drag.candidate) ||
+                     (paletteDrag && paletteDrag.candidate)))
+    previewLine.style.display="";
+  previewG.style.display=showPreview?"":"none";
+  updateFitBtn();
+  updateTutorialVisual(now);
+}
+
+/* ================= physics ================= */
+var drag=null;
+function physicsStep(){
+  var L=level().bondLen;
+  var size=boardSize();
+  /* home in world coords (the visible centre), so zoom/pan do not drag
+     the molecule toward a wrong point */
+  var home={x:(size.w/2-view.tx)/view.k, y:(size.h/2+26-view.ty)/view.k};
+  atoms.forEach(function(a){ a.fx=0; a.fy=0; });
+  bonds.forEach(function(b){
+    var A=atomById(b.a), B=atomById(b.b); if(!A||!B) return;
+    var dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||0.01;
+    var target=L*(1-0.09*(b.order-1));
+    var f=0.07*(d-target)/d;
+    A.fx+=dx*f; A.fy+=dy*f; B.fx-=dx*f; B.fy-=dy*f;
+  });
+  var bondedPairs={};
+  bonds.forEach(function(b){ bondedPairs[b.a+"-"+b.b]=true; bondedPairs[b.b+"-"+b.a]=true; });
+  for(var i=0;i<atoms.length;i++) for(var j=i+1;j<atoms.length;j++){
+    var A=atoms[i], B=atoms[j];
+    if(drag && drag.kind==="atom" && (A.id===drag.atomId || B.id===drag.atomId)) continue;
+    if(bondedPairs[A.id+"-"+B.id]) continue; /* spring owns bonded pairs */
+    var dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||0.01;
+    var cutoff=(radius(A)+radius(B))*1.55+8;
+    if(d<cutoff){
+      var f=0.16*(cutoff-d)/d;
+      A.fx-=dx*f; A.fy-=dy*f; B.fx+=dx*f; B.fy+=dy*f;
+    }
+  }
+  atoms.forEach(function(a){
+    if(drag && drag.pinned && drag.pinned[a.id]){ a.vx=0; a.vy=0; return; }
+    var free=freeHands(a);
+    /* faintly restless while hands are free; calm once every hand is
+       filled, and quieter still while a finger is on the board */
+    var jitter = free>0 ? 0.028+0.012*free : 0.0015;
+    if(drag || pinch) jitter *= 0.3;
+    a.vx=(a.vx||0)*0.82 + a.fx + (Math.random()-0.5)*jitter + (home.x-a.x)*0.00014;
+    a.vy=(a.vy||0)*0.82 + a.fy + (Math.random()-0.5)*jitter + (home.y-a.y)*0.00014;
+    var sp=Math.hypot(a.vx,a.vy), max=6;
+    if(sp>max){ a.vx*=max/sp; a.vy*=max/sp; }
+    a.x+=a.vx; a.y+=a.vy;
+  });
+  /* hard non-overlap: atoms never sit on top of each other, so a placed
+     cluster spreads out instead of collapsing into a dumpling. The atom
+     being dragged may still be pushed onto a partner on purpose. */
+  for(var iter=0;iter<3;iter++){
+    for(var i2=0;i2<atoms.length;i2++) for(var j2=i2+1;j2<atoms.length;j2++){
+      var A2=atoms[i2], B2=atoms[j2];
+      if(drag && drag.kind==="atom" && (A2.id===drag.atomId || B2.id===drag.atomId)) continue;
+      var pinA=!!(drag && drag.pinned && drag.pinned[A2.id]);
+      var pinB=!!(drag && drag.pinned && drag.pinned[B2.id]);
+      if(pinA && pinB) continue;
+      var dx2=B2.x-A2.x, dy2=B2.y-A2.y, d2=Math.hypot(dx2,dy2);
+      var minD=radius(A2)+radius(B2)+7;
+      if(d2<minD){
+        if(d2<0.01){ dx2=Math.cos(i2*2.4+j2); dy2=Math.sin(i2*2.4+j2); d2=1; }
+        var push=(minD-d2)/d2;
+        if(pinA){ B2.x+=dx2*push; B2.y+=dy2*push; }
+        else if(pinB){ A2.x-=dx2*push; A2.y-=dy2*push; }
+        else{
+          A2.x-=dx2*push/2; A2.y-=dy2*push/2;
+          B2.x+=dx2*push/2; B2.y+=dy2*push/2;
+        }
+      }
+    }
+  }
+  atoms.forEach(function(a){
+    /* soft walls around the visible area */
+    var r=radius(a), m=80;
+    var minX=(-view.tx)/view.k - m, maxX=(size.w-view.tx)/view.k + m;
+    var minY=(-view.ty)/view.k - m, maxY=(size.h-view.ty)/view.k + m;
+    if(a.x<minX+r) a.x=minX+r; if(a.x>maxX-r) a.x=maxX-r;
+    if(a.y<minY+r) a.y=minY+r; if(a.y>maxY-r) a.y=maxY-r;
+  });
+}
+function loop(){
+  if(optAnim) stepOptimize();
+  else if(settled){
+    if(!(drag && drag.kind==="rotate") &&
+       (Math.abs(angVel.x) > 0.00035 || Math.abs(angVel.y) > 0.00035)){
+      rotQ = qMul(qFromEuler(angVel.x, angVel.y), rotQ);
+      angVel.x *= 0.965; angVel.y *= 0.965;
+      updateProjected();
+    }
+  }
+  else physicsStep();
+  if(dexDetailIdx>=0 && !dexDrag &&
+     (Math.abs(dexVel.x)>0.00035 || Math.abs(dexVel.y)>0.00035)){
+    dexQ=qMul(qFromEuler(dexVel.x, dexVel.y), dexQ);
+    dexVel.x*=0.965; dexVel.y*=0.965;
+    renderDexDetail();
+  }
+  if(drag && drag.kind==="atom"){ stepAtomDrag(drag); updateCandidate(); }
+  if(drag && drag.kind==="trace") updateTraceCandidate();
+  renderFrame();
+  requestAnimationFrame(loop);
+}
+
+/* ================= HUD / messages ================= */
+var msgEl=document.getElementById("msg");
+function setTransient(text, tone){
+  transientMsg=text; transientTone=tone||"warn";
+  transientUntil=Date.now()+2800;
+  updateHUD();
+  setTimeout(function(){ if(Date.now()>=transientUntil){ transientMsg=null; updateHUD(); } },2850);
+}
+function statusMessage(){
+  var lv=level(), placed=atoms.length, total=lv.graph.nodes.length;
+  var freeTotal=atoms.reduce(function(s,a){return s+freeHands(a);},0);
+  var comps=components().length;
+  var allPlaced=placed===total;
+  if(placed===0) return {text:"", tone:""};
+  if(isClear()) return {text:"", tone:"good"};
+  if(allPlaced && freeTotal===0 && comps===1)
+    return {text:"異性体？", tone:"warn"};
+  if(freeTotal===0 && comps>1)
+    return {text:"分子が"+comps+"個に分かれてる", tone:"warn"};
+  if(allPlaced && freeTotal>0)
+    return {text:"手が"+freeTotal+"本余ってる", tone:"warn"};
+  if(heavySkeletonMatches() && remaining("H")>0)
+    return {text:"骨格OK", tone:"good"};
+  if(freeTotal===0)
+    return {text:"安定。材料が残ってる", tone:""};
+  return {text:"手が"+freeTotal+"本余ってる", tone:""};
+}
+function updateHUD(){
+  var lv=level();
+  /* palette */
+  document.querySelectorAll(".pal").forEach(function(btn){
+    var el=btn.dataset.el;
+    if(el==="ring"){
+      var avail=ringAvailableHere();
+      var rings=avail ? Math.floor(remaining("C")/6) : 0;
+      btn.style.display=avail ? "" : "none";
+      btn.querySelector(".left").textContent=rings;
+      btn.classList.toggle("empty", rings<=0);
+      btn.classList.toggle("ringNew", avail && rings>0 && !ringUsed);
+      return;
+    }
+    var left=remaining(el);
+    btn.querySelector(".left").textContent=left;
+    btn.classList.toggle("empty", left<=0);
+  });
+  document.getElementById("palette").classList.toggle("hasRing", ringAvailableHere());
+  /* free-hand pill next to the target */
+  var placed=atoms.length;
+  var freeTotal=atoms.reduce(function(s,a){return s+freeHands(a);},0);
+  var pill=document.getElementById("freePill");
+  document.getElementById("freePillText").textContent =
+    !placed ? "—" : freeTotal>0 ? String(freeTotal) : "✓";
+  pill.classList.toggle("calm", placed>0 && freeTotal===0);
+  document.getElementById("undoBtn").disabled=!undoStack.length;
+  /* levels progress */
+  var done=Object.keys(cleared).length;
+  document.getElementById("prog").textContent=done+"/"+LEVELS.length;
+  document.getElementById("dexBadge").textContent=done;
+  document.querySelectorAll(".lvl").forEach(function(btn,i){
+    btn.classList.toggle("on", i===levelIdx);
+    btn.classList.toggle("cleared", !!cleared[i]);
+  });
+  /* toolbar */
+  boardWrap.classList.toggle("showTrash",
+    !!(selected && selected.type==="atom" && !clearBarShown));
+  var cutBtn=document.getElementById("cutBtn");
+  if(cutBtn){ cutBtn.classList.toggle("on",cutMode); cutBtn.setAttribute("aria-pressed",cutMode?"true":"false"); }
+  if(selected && selected.type==="atom"){
+    var a=atomById(selected.id);
+    if(a){
+      msgEl.textContent=a.el+"　手"+VALENCE[a.el]+"　余り"+freeHands(a);
+      msgEl.className="";
+      return;
+    }
+  }
+  if(selected && selected.type==="bond"){
+    var b=bonds.filter(function(x){return x.id===selected.id;})[0];
+    if(b){
+      var A=atomById(b.a), B=atomById(b.b);
+      msgEl.textContent=A.el+"−"+B.el+"　"+["","単結合","二重結合","三重結合"][b.order];
+      msgEl.className="";
+      return;
+    }
+  }
+  if(cutMode){
+    msgEl.textContent="";
+    msgEl.className="warn";
+    return;
+  }
+  if(transientMsg && Date.now()<transientUntil){
+    msgEl.textContent=transientMsg; msgEl.className=transientTone;
+  }else if(tutorialActive){
+    msgEl.textContent=""; msgEl.className="";
+  }else{
+    var s=statusMessage();
+    msgEl.textContent=s.text; msgEl.className=s.tone;
+  }
+}
+
+/* ================= mutations ================= */
+function spawnAtom(el, x, y){
+  if(remaining(el)<=0) return null;
+  var a={id:nextId++, el:el, x:x, y:y, vx:0, vy:0};
+  atoms.push(a); syncAtomEls();
+  return a;
+}
+function spawnAtCenter(el){
+  if(remaining(el)<=0){ sndBad(); return; }
+  pushUndo();
+  var size=boardSize();
+  var cx=(size.w/2-view.tx)/view.k, cy=(size.h/2+26-view.ty)/view.k;
+  if(atoms.length){
+    cx=atoms.reduce(function(s,a){return s+a.x;},0)/atoms.length;
+    cy=atoms.reduce(function(s,a){return s+a.y;},0)/atoms.length;
+  }
+  /* pick an empty spot: search the whole visible board (below the HUD),
+     preferring room to breathe, then closeness to the molecule */
+  var vx0=(-view.tx)/view.k+56, vx1=(size.w-view.tx)/view.k-56;
+  var vy0=(118-view.ty)/view.k, vy1=(size.h-view.ty)/view.k-48;
+  var best=null, bestScore=-1e9;
+  var candPts=[];
+  for(var gx=0;gx<9;gx++) for(var gy=0;gy<8;gy++)
+    candPts.push({x:vx0+(vx1-vx0)*gx/8, y:vy0+(vy1-vy0)*gy/7});
+  for(var i=0;i<24;i++){
+    var ang=i/24*2*Math.PI+atoms.length*0.7;
+    var rad=level().bondLen*(1.15+(i%4)*0.55);
+    candPts.push({x:cx+Math.cos(ang)*rad, y:cy+Math.sin(ang)*rad});
+  }
+  candPts.forEach(function(p){
+    if(p.x<vx0||p.x>vx1||p.y<vy0||p.y>vy1) return;
+    var minD=atoms.reduce(function(m,a){ return Math.min(m,Math.hypot(a.x-p.x,a.y-p.y)); },1e9);
+    var score=Math.min(minD,level().bondLen*1.7)-0.22*Math.hypot(p.x-cx,p.y-cy);
+    if(score>bestScore){ bestScore=score; best=p; }
+  });
+  if(!best) best={x:cx,y:cy};
+  var a=spawnAtom(el, best.x, best.y);
+  if(a){ selected={type:"atom",id:a.id}; sndSpawn(); }
+  afterMutation();
+}
+/* Place a whole benzene ring: six carbons already bonded in a ring with
+   alternating double bonds, one free hand left on each carbon. From here
+   it is ordinary atoms and bonds, so cluster-drag, scissors and the
+   trash all work on it exactly as on a hand-built ring. */
+function spawnBenzeneRing(x, y){
+  if(!ringPlaceable()){ sndBad(); return null; }
+  pushUndo();
+  var R=level().bondLen*0.96, ids=[];
+  for(var i=0;i<6;i++){
+    var ang=-Math.PI/2 + i*Math.PI/3;
+    var a=spawnAtom("C", x+Math.cos(ang)*R, y+Math.sin(ang)*R);
+    ids.push(a.id);
+  }
+  for(var j=0;j<6;j++)
+    bonds.push({id:nextId++, a:ids[j], b:ids[(j+1)%6], order:(j%2===0?2:1)});
+  ringUsed=true; saveProgress(); selected=null; syncAtomEls();
+  sndBond(); buzz(18);
+  fxPulses.push({x:x, y:y, t0:Date.now(), maxR:R+36, color:"#ffb02e"});
+  afterMutation();
+  return ids;
+}
+function spawnBenzeneRingAtSpot(){
+  if(!ringPlaceable()){ sndBad(); return; }
+  var size=boardSize(), R=level().bondLen*0.96;
+  var cx=(size.w/2-view.tx)/view.k, cy=(size.h/2+26-view.ty)/view.k;
+  if(!atoms.length){ spawnBenzeneRing(cx,cy); return; }
+  var vx0=(-view.tx)/view.k+R*0.72, vx1=(size.w-view.tx)/view.k-R*0.72;
+  var vy0=(118-view.ty)/view.k+R*0.72, vy1=(size.h-view.ty)/view.k-R*0.72;
+  if(vx1<vx0||vy1<vy0){ spawnBenzeneRing(cx,cy); return; }
+  var best=null, bestScore=-1e9;
+  for(var gx=0;gx<7;gx++) for(var gy=0;gy<6;gy++){
+    var px=vx0+(vx1-vx0)*gx/6, py=vy0+(vy1-vy0)*gy/5;
+    var minD=atoms.reduce(function(m,a){
+      return Math.min(m,Math.hypot(a.x-px,a.y-py));
+    },1e9);
+    var score=Math.min(minD,R*2.2)-0.25*Math.hypot(px-cx,py-cy);
+    if(score>bestScore){ bestScore=score; best={x:px,y:py}; }
+  }
+  spawnBenzeneRing(best.x,best.y);
+}
+function addBond(aId,bId,quiet){
+  var b={id:nextId++, a:aId, b:bId, order:1};
+  bonds.push(b);
+  handshakeFx(atomById(aId), atomById(bId), 1);
+  return b;
+}
+/* two free hands closing on each other; a settle ring when an atom calms down */
+function handshakeFx(A,B,order){
+  if(!A||!B) return;
+  var dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||1;
+  var px=-dy/d, py=dx/d, off=order>1?(order===2?5.5:7):0;
+  fxHands.push({ax:A.x+px*off, ay:A.y+py*off, bx:B.x+px*off, by:B.y+py*off, t0:Date.now()});
+  [A,B].forEach(function(a){
+    if(freeHands(a)===0)
+      fxPulses.push({x:a.x, y:a.y, t0:Date.now()+140, maxR:radius(a)+26, color:"#7fe3b0"});
+  });
+}
+function strengthenBond(b){
+  b.order+=1;
+  handshakeFx(atomById(b.a), atomById(b.b), b.order);
+  sndBond(); buzz(18);
+}
+/* Swipe across a bond to weaken it one step; a single bond is cut.
+   Strengthening stays hand-pull only, never a button. */
+function swipeWeakenBond(b){
+  if(!b) return;
+  pushUndo();
+  var A=atomById(b.a), B=atomById(b.b);
+  var mx=A&&B?(A.x+B.x)/2:0, my=A&&B?(A.y+B.y)/2:0;
+  fxPulses.push({x:mx, y:my, t0:Date.now(), maxR:44, color:"#ff7a5e"});
+  selected=null; swipeGlowId=null;
+  if(b.order>1){
+    b.order-=1;
+    tone(520,.12,"triangle",.1); tone(340,.16,"triangle",.09,.06); buzz(20);
+    setTransient("弱くなった","");
+  }else{
+    bonds=bonds.filter(function(x){return x.id!==b.id;});
+    tone(300,.14,"triangle",.09); tone(190,.18,"triangle",.08,.06); buzz(24);
+    setTransient("切れた","");
+    /* tutorial: cutting the O-H bond is the scissors lesson. Advance to
+       "bond again" and put the scissors away so the next drag just works. */
+    if(tutorialActive && A && B &&
+       ((A.el==="O"&&B.el==="H")||(A.el==="H"&&B.el==="O"))){
+      if(tutStage<=1){ tutStage=2; tutOhAfterCut=tutOhBonds().length; }
+      else if(tutStage===2){ tutOhAfterCut=tutOhBonds().length; }
+      if(cutMode) setCutMode(false);
+      tutLastKey="";
+    }
+  }
+  afterMutation();
+}
+function afterMutation(){
+  updateHUD();
+  checkCelebrate();
+}
+function checkCelebrate(){
+  if(tutorialActive){
+    /* backstop: an H-H bond (e.g. restored by undo) is undone gently */
+    var wrong=bonds.filter(function(b){
+      var A=atomById(b.a), B=atomById(b.b);
+      return A&&B&&A.el==="H"&&B.el==="H";
+    });
+    if(wrong.length){
+      var wids={}; wrong.forEach(function(b){ wids[b.id]=true; });
+      bonds=bonds.filter(function(b){ return !wids[b.id]; });
+      setTransient("Oに重ねよう","");
+    }
+    var tmaps=clearMappings(512);
+    /* water finished before the scissors lesson: hold the celebration
+       until the cut-and-rebond has happened (the guide asks for the cut) */
+    if(tmaps && tutStage>=2){
+      if(!tutorialCompleted){
+        tutorialCompleted=true; selected=null;
+        if(cutMode) setCutMode(false);
+        sndClear(); buzz([24,40,24]);
+        boardWrap.classList.add("rotatable");
+        var centre=startOptimize(tmaps);
+        if(centre) fxPulses.push({x:centre.x, y:centre.y,
+          t0:Date.now()+150, maxR:170, color:"#ffd34d"});
+        tutLastKey="";
+      }
+    }else if(tutorialCompleted){
+      tutorialCompleted=false; cancelSettle(); hideRotateHint();
+      boardWrap.classList.remove("rotatable");
+      tutLastKey="";
+    }
+    updateHUD();
+    return;
+  }
+  /* only a true match settles into the optimized structure; an isomer does not */
+  var maps=clearMappings(512);
+  if(maps){
+    var sig=bonds.map(function(b){
+      var A=atomById(b.a), B=atomById(b.b);
+      return [A.el,B.el].sort().join("")+b.order;
+    }).sort().join("|")+atoms.length;
+    var isNew=!cleared[levelIdx];
+    cleared[levelIdx]=true;
+    if(isNew) saveProgress();
+    if(lastCelebrated!==sig+levelIdx){
+      lastCelebrated=sig+levelIdx;
+      celebrate(maps, isNew);
+    }else{
+      if(!clearBarShown) showClearBar(false);
+      /* disturbed after completion (dragged around): glide back to the real shape */
+      if(!settled && !optAnim) startOptimize(maps);
+    }
+    updateHUD();
+  }else{
+    lastCelebrated=null;
+    optAnim=null; settled=false; depthMix=0; angVel={x:0,y:0};
+    hideClearBar();
+  }
+}
+
+/* ================= optimized structure =================
+   On completion the molecule the player built relaxes into its real shape:
+   water bends to 104.5°, CO2 straightens to 180°, benzene becomes a regular
+   hexagon, and so on. The target is rotated/reflected to best match the
+   player's own layout (and, among symmetry-equivalent labellings, the one
+   with the least travel), so the change of shape is what you see. */
+function easeOutBack(t){ var s=1.1, u=t-1; return 1+(s+1)*u*u*u+s*u*u; }
+function easeOutCubic(t){ return 1-Math.pow(1-t,3); }
+function cancelSettle(){ optAnim=null; settled=false; depthMix=0; angVel={x:0,y:0}; }
+/* --- quaternion trackball --- */
+function qMul(a, b){
+  return [
+    a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],
+    a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],
+    a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],
+    a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]
+  ];
+}
+function qAxis(ax, ay, az, ang){
+  var h = ang/2, sn = Math.sin(h);
+  return [Math.cos(h), ax*sn, ay*sn, az*sn];
+}
+/* rotate about screen X (tilt) then screen Y (spin): q = qx * qy */
+function qFromEuler(rx, ry){ return qMul(qAxis(1,0,0,rx), qAxis(0,1,0,ry)); }
+function qSlerp(a, b, t){
+  var dot = a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];
+  var bb = b;
+  if(dot < 0){ dot = -dot; bb = b.map(function(v){ return -v; }); }
+  if(dot > 0.9995){
+    var r = a.map(function(v,i){ return v + (bb[i]-v)*t; });
+    var n = Math.hypot(r[0],r[1],r[2],r[3]) || 1;
+    return r.map(function(v){ return v/n; });
+  }
+  var th = Math.acos(Math.min(1,dot)), sn = Math.sin(th);
+  var wa = Math.sin((1-t)*th)/sn, wb = Math.sin(t*th)/sn;
+  return a.map(function(v,i){ return wa*v + wb*bb[i]; });
+}
+function rotVec(q, v){
+  var w=q[0], x=q[1], y=q[2], z=q[3];
+  var vx=v[0], vy=v[1], vz=v[2];
+  /* v' = v + 2w(qv x v) + 2 qv x (qv x v) */
+  var cx = y*vz - z*vy, cy = z*vx - x*vz, cz = x*vy - y*vx;
+  var dx = y*cz - z*cy, dy = z*cx - x*cz, dz = x*cy - y*cx;
+  return [vx + 2*(w*cx + dx), vy + 2*(w*cy + dy), vz + 2*(w*cz + dz)];
+}
+var PERSP_F = 9.5; /* perspective focal length, angstroms */
+function projectPoint(m){
+  var v = rotVec(rotQ, m);
+  var persp = PERSP_F / (PERSP_F - v[2]);
+  return {x: scene3.cx + scene3.S * v[0] * persp,
+          y: scene3.cy - scene3.S * v[1] * persp,
+          z: v[2], p: persp};
+}
+function updateProjected(){
+  if(!scene3) return;
+  atoms.forEach(function(a){
+    if(!a.model) return;
+    var pr = projectPoint(a.model);
+    a.x = pr.x; a.y = pr.y; a._z = pr.z; a._p = pr.p; a.vx = 0; a.vy = 0;
+  });
+}
+function fitScale3(models, q){
+  var size = boardSize(), padTop = 96;
+  var availH = Math.max(120, size.h - padTop);
+  var minX=1e9, maxX=-1e9, minY=1e9, maxY=-1e9, rMax=0;
+  models.forEach(function(m){
+    var v = rotVec(q, m);
+    var persp = PERSP_F / (PERSP_F - v[2]);
+    var px = v[0]*persp, py = -v[1]*persp;
+    minX=Math.min(minX,px); maxX=Math.max(maxX,px);
+    minY=Math.min(minY,py); maxY=Math.max(maxY,py);
+    rMax = Math.max(rMax, Math.hypot(m[0],m[1],m[2]));
+  });
+  var fit = Math.min((size.w-28)/((maxX-minX)+0.55), availH/((maxY-minY)+0.55), 185);
+  /* cap by bounding sphere so rotating does not throw atoms off the board */
+  var sphere = Math.min((size.w-28), availH) / (2*(rMax+0.28)) * 1.05;
+  return {S: Math.max(26, Math.min(fit, sphere)),
+          cx: size.w/2, cy: padTop + availH/2};
+}
+var hintTimer = null;
+function showRotateHint(){
+  var el = document.getElementById("rotateHint");
+  el.classList.add("show");
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(function(){ el.classList.remove("show"); }, 4200);
+}
+function hideRotateHint(){
+  clearTimeout(hintTimer);
+  document.getElementById("rotateHint").classList.remove("show");
+}
+function startOptimize(maps){
+  var lv = level();
+  if(!lv.opt3 || lv.opt3.length !== lv.graph.nodes.length || !maps || !maps.length){
+    settled = true; return null;
+  }
+  var cen = [0,0,0];
+  lv.opt3.forEach(function(q){ cen[0]+=q[0]; cen[1]+=q[1]; cen[2]+=q[2]; });
+  cen = cen.map(function(v){ return v / lv.opt3.length; });
+  var models = lv.opt3.map(function(q){ return [q[0]-cen[0], q[1]-cen[1], q[2]-cen[2]]; });
+  var qTo = qFromEuler(lv.view3[0], lv.view3[1]);
+  scene3 = fitScale3(models, qTo);
+  /* among symmetry-equivalent labellings, pick the one with least travel
+     to the fixed, structure-revealing initial orientation */
+  var savedQ = rotQ; rotQ = qTo;
+  var best = null;
+  maps.forEach(function(map){
+    var score = 0;
+    atoms.forEach(function(a){
+      var pr = projectPoint(models[map[a.id]]);
+      var sx = a.x*view.k + view.tx, sy = a.y*view.k + view.ty;
+      score += (sx-pr.x)*(sx-pr.x) + (sy-pr.y)*(sy-pr.y);
+    });
+    if(!best || score < best.score) best = {score:score, map:map};
+  });
+  atoms.forEach(function(a){ a.model = models[best.map[a.id]]; });
+  var reduce = false;
+  try{ reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+  if(reduce){
+    rotQ = qTo; depthMix = 1; view = {k:1, tx:0, ty:0};
+    updateProjected(); optAnim = null; settled = true;
+    showRotateHint();
+    return {x:scene3.cx, y:scene3.cy};
+  }
+  /* start turned away, so the molecule visibly rotates into its real shape
+     while the pop style crossfades into solid depth shading */
+  rotQ = qMul(qFromEuler(-0.16, -0.55), qTo);
+  var from = {};
+  atoms.forEach(function(a){ from[a.id] = {x:a.x, y:a.y}; a.vx = 0; a.vy = 0; });
+  optAnim = {t0: Date.now()+120, dur: 1150, from: from,
+             qFrom: rotQ, qTo: qTo,
+             viewFrom: {k:view.k, tx:view.tx, ty:view.ty},
+             viewTo: {k:1, tx:0, ty:0}};
+  settled = false;
+  return {x:scene3.cx, y:scene3.cy};
+}
+function finishOptimize(autoSpin){
+  optAnim = null; depthMix = 1;
+  view = {k:1, tx:0, ty:0};
+  updateProjected();
+  settled = true;
+  if(autoSpin){
+    angVel = {x:0.0012, y:0.0135}; /* a gentle turn, then it rests */
+    tone(880,.22,"sine",.07); buzz(12);
+  }
+  showRotateHint();
+}
+function stepOptimize(){
+  var t = (Date.now() - optAnim.t0) / optAnim.dur;
+  if(t < 0) return;
+  if(t >= 1){ finishOptimize(true); return; }
+  var e = easeOutBack(t), ev = easeOutCubic(t);
+  depthMix = ev;
+  rotQ = qSlerp(optAnim.qFrom, optAnim.qTo, ev);
+  atoms.forEach(function(a){
+    var f = optAnim.from[a.id];
+    if(!f || !a.model) return;
+    var pr = projectPoint(a.model);
+    a._z = pr.z; a._p = pr.p;
+    a.x = f.x + (pr.x - f.x) * e;
+    a.y = f.y + (pr.y - f.y) * e;
+  });
+  var vf = optAnim.viewFrom, vt = optAnim.viewTo;
+  view = {k: vf.k+(vt.k-vf.k)*ev, tx: vf.tx+(vt.tx-vf.tx)*ev, ty: vf.ty+(vt.ty-vf.ty)*ev};
+}
+function showClearBar(animate){
+  if(cutMode) setCutMode(false);
+  var lv=level();
+  var allDone=Object.keys(cleared).length===LEVELS.length;
+  document.getElementById("clearTitle").textContent =
+    allDone ? "全"+LEVELS.length+"問クリア！" : lv.name+" 完成！";
+  document.getElementById("clearFormula").innerHTML=formulaHTML(lv.counts);
+  document.getElementById("clearFact").textContent=lv.fact;
+  document.getElementById("dock").classList.add("clear");
+  boardWrap.classList.add("rotatable");
+  clearBarShown=true;
+}
+function hideClearBar(){
+  document.getElementById("dock").classList.remove("clear");
+  boardWrap.classList.remove("rotatable");
+  hideRotateHint();
+  clearBarShown=false;
+}
+function celebrate(maps, isNew){
+  if(isNew) setTimeout(showDexToast, 700);
+  if(levelIdx===BENZENE_IDX && !ringAnnounced){
+    ringAnnounced=true;
+    setTimeout(function(){ setTransient("ベンゼン環パーツ解放！","good"); }, 950);
+  }
+  sndClear(); buzz([24,40,24]);
+  selected=null;
+  showClearBar(true);
+  /* the molecule stays on the board and relaxes into its real (optimized)
+     shape, centred; the completion bar lives in the dock below */
+  var centre=startOptimize(maps);
+  if(!centre){
+    fitView(96);
+    var size=boardSize();
+    centre={x:(size.w/2-view.tx)/view.k, y:((size.h+96)/2-view.ty)/view.k};
+  }
+  fxPulses.push({x:centre.x, y:centre.y,
+                 t0:Date.now()+150, maxR:170, color:"#ffd34d"});
+  /* confetti, kept light so the molecule stays the star */
+  var colors=["#ffb02e","#35d07f","#4d8fe0","#ff6b5e","#ffffff"];
+  for(var i=0;i<30;i++){
+    var c=document.createElement("div");
+    c.className="confetti";
+    c.style.left=(Math.random()*100)+"%";
+    c.style.setProperty("--dx",(Math.random()*120-60)+"px");
+    c.style.setProperty("--rot",(Math.random()*720-360)+"deg");
+    c.style.setProperty("--dur",(1.6+Math.random()*1.4)+"s");
+    c.innerHTML='<i style="background:'+colors[i%colors.length]+'"></i>';
+    boardWrap.appendChild(c);
+    (function(el){ setTimeout(function(){ el.remove(); },3200); })(c);
+  }
+}
+
+/* ================= level setup ================= */
+function loadLevel(idx){
+  if(tutorialActive && !tutorialLoading){
+    tutorialActive=false; tutorialCompleted=false; tutorialDone=true;
+    saveProgress(); hideTutorialLayer();
+  }
+  levelIdx=idx;
+  atoms=[]; bonds=[]; undoStack=[]; selected=null; lastCelebrated=null;
+  optAnim=null; settled=false; depthMix=0; angVel={x:0,y:0}; rotQ=[1,0,0,0]; scene3=null;
+  transientMsg=null;
+  var size=boardSize();
+  view={k:level().initZoom, tx:size.w/2*(1-level().initZoom), ty:(size.h/2+26)*(1-level().initZoom)};
+  homeView={k:view.k, tx:view.tx, ty:view.ty};
+  document.getElementById("targetName").textContent=level().name;
+  document.getElementById("targetFormula").innerHTML=formulaHTML(level().counts);
+  hideClearBar();
+  cutMode=false;
+  boardWrap.classList.remove("cutMode","showTrash","overTrash","draggingAtom");
+  fxPulses=[]; fxHands=[];
+  syncAtomEls(); updateHUD();
+  var curBtn=document.querySelectorAll(".lvl")[idx];
+  var strip=document.getElementById("levelList");
+  if(curBtn && strip){
+    strip.scrollTo({left:curBtn.offsetLeft-(strip.clientWidth-curBtn.offsetWidth)/2,
+                    behavior:"smooth"});
+    setTimeout(updateLevelStripFade,380);
+  }
+  updateLevelStripFade();
+}
+function updateLevelStripFade(){
+  var strip=document.getElementById("levelList");
+  if(!strip) return;
+  var max=strip.scrollWidth-strip.clientWidth;
+  strip.classList.toggle("fadeL", strip.scrollLeft>6);
+  strip.classList.toggle("fadeR", strip.scrollLeft<max-6);
+}
+function buildLevelList(){
+  var list=document.getElementById("levelList");
+  LEVELS.forEach(function(lv,i){
+    var btn=document.createElement("button");
+    btn.type="button"; btn.className="lvl";
+    btn.innerHTML='<span class="no">'+(i+1)+'</span><span class="done" aria-hidden="true">✓</span>';
+    btn.setAttribute("aria-label","お題"+(i+1)+" "+lv.name);
+    btn.addEventListener("click",function(){ loadLevel(i); tone(600,.07,"triangle",.06); });
+    list.appendChild(btn);
+  });
+  list.addEventListener("scroll",updateLevelStripFade,{passive:true});
+  list.addEventListener("wheel",function(e){
+    if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+      list.scrollLeft+=e.deltaY; e.preventDefault();
+    }
+  },{passive:false});
+  updateLevelStripFade();
+}
+function buildPalette(){
+  var pal=document.getElementById("palette");
+  ["C","H","O","N","Cl"].forEach(function(el){
+    var btn=document.createElement("button");
+    btn.type="button"; btn.className="pal"; btn.dataset.el=el;
+    var dots=""; for(var di=0;di<VALENCE[el];di++) dots+="<i></i>";
+    btn.innerHTML='<span class="left">0</span><span class="ball">'+el+'</span>'+
+                  '<span class="hands" aria-hidden="true">'+dots+'</span>';
+    btn.setAttribute("aria-label",EL_NAME[el]+"を置く。手は"+VALENCE[el]+"本");
+    pal.appendChild(btn);
+    attachPaletteDrag(btn, el);
+    btn.addEventListener("click",function(e){ if(e.detail===0) spawnAtCenter(el); });
+  });
+  var ring=document.createElement("button");
+  ring.type="button"; ring.className="pal"; ring.dataset.el="ring";
+  ring.style.display="none";
+  ring.innerHTML='<span class="left">0</span>'+RING_SVG;
+  ring.setAttribute("aria-label","ベンゼン環パーツを置く。炭素6個分");
+  pal.appendChild(ring);
+  attachRingDrag(ring);
+  ring.addEventListener("click",function(e){ if(e.detail===0) spawnBenzeneRingAtSpot(); });
+}
+var RING_SVG='<svg class="ringIco" viewBox="0 0 48 48" aria-hidden="true"><polygon points="24,3.5 41.8,13.8 41.8,34.2 24,44.5 6.2,34.2 6.2,13.8" fill="#2b343b" stroke="rgba(0,0,0,.4)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="24" cy="24" r="9.5" fill="none" stroke="#ffb02e" stroke-width="3"/><g fill="#fff"><circle cx="24" cy="3.5" r="2.4"/><circle cx="41.8" cy="13.8" r="2.4"/><circle cx="41.8" cy="34.2" r="2.4"/><circle cx="24" cy="44.5" r="2.4"/><circle cx="6.2" cy="34.2" r="2.4"/><circle cx="6.2" cy="13.8" r="2.4"/></g></svg>';
+
+/* ================= palette drag ================= */
+var ghost=document.getElementById("ghost");
+var GHOST_BG={
+  C:"radial-gradient(circle at 34% 30%,#6b767e,#232a30 72%)",
+  H:"radial-gradient(circle at 34% 30%,#ffffff,#c3ced2 78%)",
+  O:"radial-gradient(circle at 34% 30%,#ff8a7a,#c81e1e 74%)",
+  N:"radial-gradient(circle at 34% 30%,#7db1f2,#1d55b8 74%)",
+  Cl:"radial-gradient(circle at 34% 30%,#8fe388,#1f9d2e 74%)"
+};
+/* The atom a material is being held over, if any: nearest centre within
+   touching distance. The same test decides the preview and the drop, so
+   what the ring promises is what releasing does. */
+function overlapCandidate(el, x, y){
+  var rMove=EL_R[el]*level().rScale, best=null, bestD=1e9;
+  atoms.forEach(function(o){
+    var d=Math.hypot(o.x-x,o.y-y);
+    if(d<rMove+radius(o)+16 && d<bestD){ bestD=d; best=o; }
+  });
+  if(!best) return null;
+  var blocked=(tutorialActive && el==="H" && best.el==="H") ? "Oに重ねよう" : null;
+  return {id:best.id, valid:!blocked && freeHands(best)>0, blockedText:blocked};
+}
+function attachPaletteDrag(btn, el){
+  var startX=0,startY=0,active=false,moved=false;
+  function dropPoint(e){
+    /* the material floats above the finger; its centre is the drop point */
+    return {x:e.clientX, y:e.clientY-(e.pointerType==="touch"?56:30)};
+  }
+  function track(e){
+    var dp=dropPoint(e);
+    ghost.style.left=dp.x+"px"; ghost.style.top=dp.y+"px";
+    var r=boardWrap.getBoundingClientRect();
+    var overBoard=dp.x>=r.left&&dp.x<=r.right&&dp.y>=r.top&&dp.y<=r.bottom;
+    var w=screenToWorld(dp.x,dp.y);
+    paletteDrag={el:el, x:w.x, y:w.y,
+      candidate:(overBoard&&moved)?overlapCandidate(el,w.x,w.y):null,
+      overBoard:overBoard};
+    return dp;
+  }
+  btn.addEventListener("pointerdown",function(e){
+    if(remaining(el)<=0){ sndBad(); return; }
+    active=true; moved=false; startX=e.clientX; startY=e.clientY;
+    btn.setPointerCapture(e.pointerId);
+    ghost.classList.remove("ringGhost");
+    ghost.innerHTML=""; ghost.textContent=el;
+    ghost.style.background=GHOST_BG[el];
+    ghost.style.color=el==="H"?"#33424a":"#fff";
+    ghost.style.display="grid";
+    track(e);
+    e.preventDefault();
+  });
+  btn.addEventListener("pointermove",function(e){
+    if(!active) return;
+    if(Math.hypot(e.clientX-startX,e.clientY-startY)>6) moved=true;
+    track(e);
+  });
+  function end(e){
+    if(!active) return;
+    active=false; ghost.style.display="none";
+    track(e);
+    var pd=paletteDrag; paletteDrag=null;
+    if(pd && pd.overBoard && moved){
+      pushUndo();
+      var a=spawnAtom(el,pd.x,pd.y);
+      if(a){
+        var cand=pd.candidate, other=cand?atomById(cand.id):null;
+        if(cand && cand.valid && other){
+          /* dropped right onto an atom: the hands clasp */
+          var dx=a.x-other.x, dy=a.y-other.y, dist=Math.hypot(dx,dy);
+          if(dist<2){
+            var fd=freeDirections(other.x,other.y,bondDirsOf(other),1)[0]||0;
+            dx=Math.cos(fd); dy=Math.sin(fd); dist=1;
+          }
+          a.x=other.x+dx/dist*level().bondLen;
+          a.y=other.y+dy/dist*level().bondLen;
+          addBond(a.id,other.id);
+          selected=null; sndBond(); buzz(16);
+        }else{
+          selected={type:"atom",id:a.id}; sndSpawn();
+          if(cand && cand.blockedText) setTransient(cand.blockedText,"");
+          else if(cand && !cand.valid) setTransient("手がいっぱい","");
+        }
+        afterMutation();
+      }
+    }else if(!moved){
+      spawnAtCenter(el);
+    }
+  }
+  btn.addEventListener("pointerup",end);
+  btn.addEventListener("pointercancel",function(){
+    active=false; ghost.style.display="none"; paletteDrag=null;
+  });
+}
+
+function attachRingDrag(btn){
+  var startX=0,startY=0,active=false,moved=false;
+  btn.addEventListener("pointerdown",function(e){
+    if(!ringPlaceable()){ sndBad(); return; }
+    active=true; moved=false; startX=e.clientX; startY=e.clientY;
+    btn.setPointerCapture(e.pointerId);
+    ghost.classList.add("ringGhost");
+    ghost.innerHTML=RING_SVG;
+    ghost.style.left=e.clientX+"px";
+    ghost.style.top=(e.clientY-(e.pointerType==="touch"?72:40))+"px";
+    ghost.style.display="grid";
+    e.preventDefault();
+  });
+  btn.addEventListener("pointermove",function(e){
+    if(!active) return;
+    if(Math.hypot(e.clientX-startX,e.clientY-startY)>6) moved=true;
+    ghost.style.left=e.clientX+"px";
+    ghost.style.top=(e.clientY-(e.pointerType==="touch"?72:40))+"px";
+  });
+  function end(e){
+    if(!active) return;
+    active=false; ghost.style.display="none";
+    var r=boardWrap.getBoundingClientRect();
+    var dropY=e.clientY-(e.pointerType==="touch"?72:40);
+    var overBoard=e.clientX>=r.left&&e.clientX<=r.right&&dropY>=r.top&&dropY<=r.bottom;
+    if(overBoard && moved){
+      var w=screenToWorld(e.clientX,dropY);
+      spawnBenzeneRing(w.x,w.y);
+    }else if(!moved){
+      spawnBenzeneRingAtSpot();
+    }
+  }
+  btn.addEventListener("pointerup",end);
+  btn.addEventListener("pointercancel",function(){ active=false; ghost.style.display="none"; });
+}
+
+/* ================= board interaction =================
+   Grab an atom -> its whole bonded cluster moves with it (rigid, no spring
+   fight). Pulling one atom hard (a yank, or long-press then pull) stretches
+   its bonds: they thin and redden, warn, then break past a high threshold.
+   Cutting: swipe across a bond (wide tolerance), flick a bond sideways, or
+   scissors mode + tap the bond. Empty board = pan. */
+function candidateFor(A, other){
+  var existing=null;
+  bonds.forEach(function(b){
+    if((b.a===A.id&&b.b===other.id)||(b.a===other.id&&b.b===A.id)) existing=b;
+  });
+  var blocked = (tutorialActive && A.el==="H" && other.el==="H") ? "Oに重ねよう" : null;
+  return {
+    id:other.id,
+    type: existing ? "strengthen" : "new",
+    bondId: existing ? existing.id : null,
+    order: existing ? existing.order : 0,
+    valid: !blocked && (!existing || existing.order<3) && freeHands(A)>0 && freeHands(other)>0,
+    blockedText: blocked,
+    otherEl:other.el
+  };
+}
+function updateCandidate(){
+  if(!drag||drag.kind!=="atom") return;
+  var A=atomById(drag.atomId); if(!A){ drag.candidate=null; drag.armed=false; return; }
+  var best=null, bestRatio=1e9;
+  atoms.forEach(function(other){
+    if(other.id===A.id) return;
+    /* inside the moving cluster only a single-atom pull can strengthen */
+    if(drag.compSet[other.id] && !drag.single) return;
+    var cand=candidateFor(A,other);
+    var d=Math.hypot(other.x-A.x, other.y-A.y);
+    /* Deliberate contact only: surfaces nearly touching, not merely nearby. */
+    var limit=cand.type==="strengthen"
+      ? radius(A)+radius(other)+10
+      : radius(A)+radius(other)+22;
+    if(d<limit && d/limit<bestRatio){ bestRatio=d/limit; best=cand; }
+  });
+  /* dwell: hands must stay overlapped a moment before release confirms,
+     so brushing past never bonds by accident. Moving away cancels. */
+  var now=Date.now();
+  if(!(best && drag.candidate && drag.candidate.id===best.id &&
+       drag.candidate.type===best.type))
+    drag.candidateSince=now;
+  drag.candidate=best;
+  drag.armed=!!(best && best.valid && now-(drag.candidateSince||now)>=200);
+}
+/* pulling a free hand: candidate is the atom whose hand the fingertip reaches */
+function updateTraceCandidate(){
+  if(!drag||drag.kind!=="trace") return;
+  var A=atomById(drag.atomId); if(!A){ drag.candidate=null; return; }
+  var best=null, bestScore=1e9;
+  atoms.forEach(function(other){
+    if(other.id===A.id) return;
+    var tipD=1e9;
+    stubTips.forEach(function(t){
+      if(t.atomId!==other.id) return;
+      tipD=Math.min(tipD, Math.hypot(t.x-drag.x,t.y-drag.y)*view.k);
+    });
+    var centerD=Math.hypot(other.x-drag.x, other.y-drag.y);
+    var centerLimit=Math.max(radius(other)+30, 42/view.k);
+    var score=Math.min(tipD/42, centerD/centerLimit);
+    if(score<1 && score<bestScore){ bestScore=score; best=candidateFor(A,other); }
+  });
+  drag.candidate=best;
+}
+var activePointers={};
+var pinch=null;
+
+/* --- atom drag: rigid cluster + elastic yank --- */
+function applyAtomDrag(d){
+  d.comp.forEach(function(cid){
+    var a=atomById(cid); if(!a||!d.orig[cid]) return;
+    var off=(cid===d.atomId)?d.delta:d.compDelta;
+    a.x=d.orig[cid].x+off.x; a.y=d.orig[cid].y+off.y; a.vx=0; a.vy=0;
+  });
+}
+function refreshDeleteSet(d){
+  d.deleteSet={};
+  (d.single?[d.atomId]:d.comp).forEach(function(id){ d.deleteSet[id]=true; });
+}
+function updateTrashArmed(d){
+  if(!d||d.kind!=="atom"){ boardWrap.classList.remove("overTrash"); return; }
+  var a=atomById(d.atomId), r=boardWrap.getBoundingClientRect();
+  var tr=document.getElementById("trash").getBoundingClientRect();
+  var ax=a?a.x*view.k+view.tx+r.left:-999, ay=a?a.y*view.k+view.ty+r.top:-999;
+  function inside(x,y,pad){
+    return x>=tr.left-pad&&x<=tr.right+pad&&y>=tr.top-pad&&y<=tr.bottom+pad;
+  }
+  d.trashArmed=inside(ax,ay,20)||inside(d.lastX,d.lastY,6);
+  boardWrap.classList.toggle("overTrash",!!d.trashArmed);
+}
+function breakBondByPull(d,b){
+  var A=atomById(b.a), B=atomById(b.b);
+  if(A&&B) fxPulses.push({x:(A.x+B.x)/2,y:(A.y+B.y)/2,t0:Date.now(),maxR:46,color:"#ff7a5e"});
+  bonds=bonds.filter(function(x){ return x.id!==b.id; });
+  d.broke=true;
+  tone(240,.13,"square",.06); tone(150,.18,"triangle",.09,.04); buzz(30);
+  setTransient("切れた","");
+  /* whatever is still attached to the grabbed atom now moves rigidly with it */
+  d.comp=componentOf(d.atomId);
+  d.compSet={}; d.pinned={};
+  d.comp.forEach(function(cid){
+    d.compSet[cid]=true; d.pinned[cid]=true;
+    var a=atomById(cid);
+    if(a) d.orig[cid]={x:a.x-d.delta.x, y:a.y-d.delta.y};
+  });
+  d.compDelta={x:d.delta.x,y:d.delta.y};
+  if(d.comp.length<=1) d.single=false;
+  refreshDeleteSet(d);
+  updateHUD();
+}
+function checkPullBreak(d){
+  d.maxStretch=1;
+  if(d.comp.length<=1) return;
+  var A=atomById(d.atomId); if(!A) return;
+  var now=Date.now();
+  bonds.slice().forEach(function(b){
+    if(b.a!==d.atomId&&b.b!==d.atomId) return;
+    var B=atomById(b.a===d.atomId?b.b:b.a); if(!B) return;
+    var rest=level().bondLen*(1-0.09*(b.order-1));
+    var ratio=Math.hypot(B.x-A.x,B.y-A.y)/rest;
+    if(ratio>d.maxStretch) d.maxStretch=ratio;
+    /* double/triple bonds hold on longer; break only after a sustained
+       stretch well past the warning zone, never from a passing tug */
+    var threshold=1.72+0.34*(b.order-1);
+    if(ratio>threshold){
+      if(!d.breakSince[b.id]) d.breakSince[b.id]=now;
+      else if(now-d.breakSince[b.id]>=170){
+        delete d.breakSince[b.id];
+        breakBondByPull(d,b);
+      }
+    }else delete d.breakSince[b.id];
+  });
+}
+function stepAtomDrag(d){
+  if(!d.single){
+    /* the cluster chases the grabbed atom with a short lag: slow drags are
+       rigid, a hard yank stretches the bonds instead of moving the cluster */
+    d.compDelta.x+=(d.delta.x-d.compDelta.x)*0.42;
+    d.compDelta.y+=(d.delta.y-d.compDelta.y)*0.42;
+    if(Math.hypot(d.delta.x-d.compDelta.x,d.delta.y-d.compDelta.y)<0.4)
+      d.compDelta={x:d.delta.x,y:d.delta.y};
+  }
+  applyAtomDrag(d);
+  updateTrashArmed(d);
+  checkPullBreak(d);
+}
+function startAtomDrag(e, a){
+  if(cutMode) setCutMode(false);
+  selected=null;
+  var comp=componentOf(a.id), orig={}, compSet={}, pinned={};
+  comp.forEach(function(cid){
+    var at=atomById(cid);
+    orig[cid]={x:at.x,y:at.y}; compSet[cid]=true; pinned[cid]=true;
+  });
+  drag={kind:"atom", atomId:a.id, comp:comp, compSet:compSet, orig:orig,
+        startX:e.clientX, startY:e.clientY, lastX:e.clientX, lastY:e.clientY,
+        lastT:Date.now(), lift:e.pointerType==="touch"?54/view.k:0,
+        delta:{x:0,y:0}, compDelta:{x:0,y:0}, single:false, broke:false,
+        moved:false, snap:snapshot(), candidate:null, candidateSince:0,
+        armed:false, pinned:pinned, trashArmed:false, deleteSet:{},
+        breakSince:{}, maxStretch:1, longTimer:null};
+  refreshDeleteSet(drag);
+  boardWrap.classList.add("draggingAtom");
+  /* long-press: hold one atom to pull just that one out of the cluster */
+  if(comp.length>1){
+    var d=drag;
+    d.longTimer=setTimeout(function(){
+      if(drag===d && !d.moved && d.comp.length>1){
+        d.single=true; refreshDeleteSet(d);
+        buzz(18); tone(760,.07,"triangle",.06);
+      }
+    },460);
+  }
+}
+
+/* --- swipe-to-cut geometry (screen coords) --- */
+function segSegDist(ax,ay,bx,by,cx,cy,dx,dy){
+  function cross(ox,oy,px,py,qx,qy){ return (px-ox)*(qy-oy)-(py-oy)*(qx-ox); }
+  var d1=cross(cx,cy,dx,dy,ax,ay), d2=cross(cx,cy,dx,dy,bx,by);
+  var d3=cross(ax,ay,bx,by,cx,cy), d4=cross(ax,ay,bx,by,dx,dy);
+  if(((d1>0&&d2<0)||(d1<0&&d2>0))&&((d3>0&&d4<0)||(d3<0&&d4>0))) return 0;
+  return Math.min(
+    distPointSeg(ax,ay,cx,cy,dx,dy), distPointSeg(bx,by,cx,cy,dx,dy),
+    distPointSeg(cx,cy,ax,ay,bx,by), distPointSeg(dx,dy,ax,ay,bx,by));
+}
+function updateSwipeGlow(x,y){
+  var nb=nearestBondScreen(x,y);
+  swipeGlowId=(nb&&nb.d<54)?nb.bond.id:null;
+}
+/* A swipe whose path passes near a bond, crossing it at an angle, cuts it.
+   Tolerance is wide and speed barely matters; starting far away and
+   panning slowly never cuts. */
+function trySwipeCut(d, prevX,prevY,x,y,segSpeed){
+  var totalX=x-d.origStartX, totalY=y-d.origStartY;
+  var total=Math.hypot(totalX,totalY);
+  if(total<24) return false;
+  for(var i=0;i<bonds.length;i++){
+    var b=bonds[i], e=bondScreenEnds(b); if(!e) continue;
+    var near=segSegDist(prevX,prevY,x,y,e.x1,e.y1,e.x2,e.y2);
+    if(near>26) continue;
+    var bl=Math.hypot(e.x2-e.x1,e.y2-e.y1)||1;
+    var dot=Math.abs((totalX*(e.x2-e.x1)+totalY*(e.y2-e.y1))/(total*bl));
+    if(dot>0.86) continue; /* sliding along the bond is not a cut */
+    var startD=distPointSeg(d.origStartX,d.origStartY,e.x1,e.y1,e.x2,e.y2);
+    if(startD>100 && segSpeed<0.5) continue;
+    swipeWeakenBond(b);
+    return true;
+  }
+  return false;
+}
+
+svg.addEventListener("pointerdown",function(e){
+  activePointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  try{ svg.setPointerCapture(e.pointerId); }catch(err){}
+  var ids=Object.keys(activePointers);
+  if(ids.length===2){
+    if(drag&&drag.longTimer) clearTimeout(drag.longTimer);
+    drag=null; swipeGlowId=null;
+    boardWrap.classList.remove("draggingAtom","overTrash");
+    var p1=activePointers[ids[0]], p2=activePointers[ids[1]];
+    pinch={d0:Math.hypot(p2.x-p1.x,p2.y-p1.y)||1, k0:view.k,
+           mx:(p1.x+p2.x)/2, my:(p1.y+p2.y)/2, tx0:view.tx, ty0:view.ty};
+    e.preventDefault();
+    return;
+  }
+  if(ids.length>2) return;
+  if(clearBarShown || (tutorialActive && tutorialCompleted)){
+    if(optAnim) finishOptimize(false);
+    drag={kind:"rotate", startX:e.clientX, startY:e.clientY,
+          lastX:e.clientX, lastY:e.clientY, moved:false};
+    angVel={x:0,y:0};
+    hideRotateHint();
+    e.preventDefault();
+    return;
+  }
+  var w=screenToWorld(e.clientX,e.clientY);
+  var lift=e.pointerType==="touch" ? 54/view.k : 0;
+  var nearAtom=nearestAtomScreen(e.clientX,e.clientY);
+  var nearBond=nearestBondScreen(e.clientX,e.clientY);
+  var insideBody=!!(nearAtom && nearAtom.d<radius(nearAtom.atom)*view.k+4);
+
+  /* scissors mode: tap a bond to cut; grabbing an atom leaves the mode */
+  if(cutMode && nearBond && nearBond.d<48 && (!insideBody || nearBond.d<20)){
+    swipeWeakenBond(nearBond.bond);
+    drag={kind:"swiped", startX:e.clientX, startY:e.clientY, moved:true,
+          lastX:e.clientX, lastY:e.clientY, lastT:Date.now()};
+    e.preventDefault();
+    return;
+  }
+  /* grab a free hand (yellow dotted tip) to pull it toward a partner */
+  var tip=null, tipD=1e9;
+  stubTips.forEach(function(t){
+    var dd=Math.hypot(t.x-w.x,t.y-w.y)*view.k;
+    if(dd<tipD){ tipD=dd; tip=t; }
+  });
+  var tipAtom=tip?atomById(tip.atomId):null;
+  var tipCenterD=tipAtom?Math.hypot(tipAtom.x-w.x,tipAtom.y-w.y):1e9;
+  if(tip && tipD<38 && tipAtom && !insideBody &&
+     tipCenterD>radius(tipAtom)+2 && freeHands(tipAtom)>0){
+    if(cutMode) setCutMode(false);
+    drag={kind:"trace", atomId:tip.atomId, x:w.x, y:w.y-lift,
+          startX:e.clientX, startY:e.clientY, moved:false,
+          snap:snapshot(), candidate:null, pinned:{}};
+    drag.pinned[tip.atomId]=true;
+    selected=null; updateHUD();
+    tone(760,.05,"triangle",.045);
+    e.preventDefault();
+    return;
+  }
+  /* atom first (generous target, nearest wins); a bond only when the finger
+     is clearly on the bond rather than near an atom */
+  if(nearAtom && !(nearBond && nearBond.d<24 && nearBond.d<nearAtom.d-12 && !insideBody)){
+    startAtomDrag(e, nearAtom.atom);
+  }else if(nearBond && nearBond.d<34){
+    var b=nearBond.bond;
+    var comp=componentOf(b.a), orig={}, pinned={};
+    comp.forEach(function(cid){
+      var at=atomById(cid); orig[cid]={x:at.x,y:at.y}; pinned[cid]=true;
+    });
+    drag={kind:"bond", bondId:b.id, comp:comp, orig:orig, lift:lift, mode:"pending",
+          startX:e.clientX, startY:e.clientY, startT:Date.now(),
+          lastX:e.clientX, lastY:e.clientY, lastT:Date.now(),
+          moved:false, snap:snapshot(), pinned:pinned};
+  }else{
+    /* empty board: swipe across a bond cuts, otherwise pan */
+    drag={kind:"pan", mode:"pending",
+          startX:e.clientX, startY:e.clientY,
+          origStartX:e.clientX, origStartY:e.clientY,
+          startT:Date.now(), lastX:e.clientX, lastY:e.clientY, lastT:Date.now(),
+          tx0:view.tx, ty0:view.ty, moved:false,
+          startBondDist:nearBond?nearBond.d:1e9};
+  }
+  e.preventDefault();
+});
+svg.addEventListener("pointermove",function(e){
+  if(activePointers[e.pointerId]) activePointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  if(pinch){
+    var ids=Object.keys(activePointers);
+    if(ids.length>=2){
+      var p1=activePointers[ids[0]], p2=activePointers[ids[1]];
+      var d=Math.hypot(p2.x-p1.x,p2.y-p1.y)||1;
+      var r=boardWrap.getBoundingClientRect();
+      var mx=(p1.x+p2.x)/2-r.left, my=(p1.y+p2.y)/2-r.top;
+      var k2=Math.max(0.3,Math.min(2.6,pinch.k0*d/pinch.d0));
+      var omx=pinch.mx-r.left, omy=pinch.my-r.top;
+      view.tx=mx-(omx-pinch.tx0)*(k2/pinch.k0);
+      view.ty=my-(omy-pinch.ty0)*(k2/pinch.k0);
+      view.k=k2;
+    }
+    return;
+  }
+  if(!drag) return;
+  var nowT=Date.now();
+  var prevX=(drag.lastX!==undefined?drag.lastX:e.clientX);
+  var prevY=(drag.lastY!==undefined?drag.lastY:e.clientY);
+  var segSpeed=Math.hypot(e.clientX-prevX,e.clientY-prevY)/Math.max(1,nowT-(drag.lastT||nowT));
+  var startX=(drag.origStartX!==undefined?drag.origStartX:drag.startX);
+  var startY=(drag.origStartY!==undefined?drag.origStartY:drag.startY);
+  var dist=Math.hypot(e.clientX-startX, e.clientY-startY);
+  if(dist>9 && !drag.moved){
+    drag.moved=true;
+    if((drag.kind==="pan"||drag.kind==="bond") && selected){ selected=null; updateHUD(); }
+  }
+  var w=screenToWorld(e.clientX,e.clientY);
+
+  if(drag.kind==="rotate"){
+    var rdx=e.clientX-drag.lastX, rdy=e.clientY-drag.lastY;
+    rotQ=qMul(qFromEuler(rdy*0.0085, rdx*0.0085), rotQ);
+    angVel.x=angVel.x*0.45 + rdy*0.0085*0.55;
+    angVel.y=angVel.y*0.45 + rdx*0.0085*0.55;
+    updateProjected();
+  }else if(drag.kind==="trace"){
+    drag.x=w.x; drag.y=w.y-(e.pointerType==="touch"?54/view.k:0);
+    updateTraceCandidate();
+  }else if(drag.kind==="atom"){
+    if(drag.moved && drag.longTimer){ clearTimeout(drag.longTimer); drag.longTimer=null; }
+    if(drag.moved){
+      cancelSettle();
+      var liftRamp=drag.lift*Math.min(1,dist/46);
+      drag.delta={x:(e.clientX-drag.startX)/view.k,
+                  y:(e.clientY-drag.startY)/view.k-liftRamp};
+      stepAtomDrag(drag);
+      updateCandidate();
+    }
+  }else if(drag.kind==="bond"){
+    if(drag.moved){
+      var bb=bonds.filter(function(x){return x.id===drag.bondId;})[0];
+      if(bb && drag.mode==="pending"){
+        var e2=bondScreenEnds(bb);
+        var bl=Math.hypot(e2.x2-e2.x1,e2.y2-e2.y1)||1;
+        var mvx=e.clientX-drag.startX, mvy=e.clientY-drag.startY;
+        var perp=Math.abs(mvx*(-(e2.y2-e2.y1)/bl)+mvy*((e2.x2-e2.x1)/bl));
+        var par=Math.abs(mvx*((e2.x2-e2.x1)/bl)+mvy*((e2.y2-e2.y1)/bl));
+        if(perp>12) swipeGlowId=drag.bondId; else swipeGlowId=null;
+        /* a sideways flick across the bond cuts it; a slow or lengthwise
+           drag locks into moving the cluster instead */
+        if(dist>24 && perp>18 && perp>1.2*par && nowT-drag.startT<700){
+          swipeWeakenBond(bb);
+          drag={kind:"swiped", startX:e.clientX, startY:e.clientY, moved:true,
+                lastX:e.clientX, lastY:e.clientY, lastT:nowT};
+          return;
+        }
+        if(dist>26 || nowT-drag.startT>=700){ drag.mode="move"; swipeGlowId=null; }
+      }
+      if(drag.mode==="move"){
+        var liftB=drag.lift*Math.min(1,dist/46);
+        var dx=(e.clientX-drag.startX)/view.k;
+        var dy=(e.clientY-drag.startY)/view.k-liftB;
+        drag.comp.forEach(function(cid){
+          var at=atomById(cid);
+          if(at){ at.x=drag.orig[cid].x+dx; at.y=drag.orig[cid].y+dy; at.vx=0; at.vy=0; }
+        });
+      }
+    }
+  }else if(drag.kind==="pan"){
+    if(drag.mode==="pending"){
+      updateSwipeGlow(e.clientX,e.clientY);
+      if(trySwipeCut(drag,prevX,prevY,e.clientX,e.clientY,segSpeed)){
+        drag={kind:"swiped", startX:e.clientX, startY:e.clientY, moved:true,
+              lastX:e.clientX, lastY:e.clientY, lastT:nowT};
+        return;
+      }
+      var elapsed=nowT-drag.startT;
+      var farFromBonds=drag.startBondDist>100;
+      if(dist>14 && ((farFromBonds && segSpeed<0.5) || elapsed>480 || dist>90)){
+        drag.mode="pan"; swipeGlowId=null;
+        drag.startX=e.clientX; drag.startY=e.clientY;
+        drag.tx0=view.tx; drag.ty0=view.ty;
+      }else{
+        drag.lastX=e.clientX; drag.lastY=e.clientY; drag.lastT=nowT;
+        return;
+      }
+    }
+    if(drag.mode==="pan"){
+      view.tx=drag.tx0+(e.clientX-drag.startX);
+      view.ty=drag.ty0+(e.clientY-drag.startY);
+    }
+  }
+  drag.lastX=e.clientX; drag.lastY=e.clientY; drag.lastT=nowT;
+});
+function releaseCandidate(d, A){
+  var other=atomById(d.candidate.id);
+  if(!other) return;
+  if(d.candidate.type==="strengthen"){
+    var sb=bonds.filter(function(x){return x.id===d.candidate.bondId;})[0];
+    if(d.candidate.valid && sb){
+      strengthenBond(sb);
+      selected=null;
+    }else if(sb && sb.order>=3){
+      setTransient("もう三重");
+      sndBad();
+    }else{
+      setTransient("手がいっぱい");
+      sndBad();
+    }
+  }else if(d.candidate.valid){
+    addBond(A.id, other.id);
+    sndBond(); buzz(16);
+    selected=null;
+  }else{
+    setTransient(d.candidate.blockedText || "手がいっぱい");
+    sndBad();
+  }
+}
+function endDrag(e){
+  delete activePointers[e.pointerId];
+  if(pinch){
+    if(Object.keys(activePointers).length<2) pinch=null;
+    return;
+  }
+  if(!drag) return;
+  var d=drag; drag=null;
+  if(d.longTimer) clearTimeout(d.longTimer);
+  boardWrap.classList.remove("draggingAtom","overTrash");
+  if(d.kind==="rotate"){
+    if(!d.moved){
+      angVel={x:0,y:0};
+      var nowR=Date.now();
+      if(lastTap && nowR-lastTap.t<360 &&
+         Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<48){
+        view={k:1,tx:0,ty:0}; lastTap=null;
+      }else lastTap={t:nowR,x:e.clientX,y:e.clientY};
+    }
+    angVel.x=Math.max(-0.055,Math.min(0.055,angVel.x));
+    angVel.y=Math.max(-0.055,Math.min(0.055,angVel.y));
+    return;
+  }
+  if(d.kind==="swiped"){ swipeGlowId=null; return; }
+  if(d.kind==="trace"){
+    var A=atomById(d.atomId);
+    var pullDist=Math.hypot(e.clientX-d.startX,e.clientY-d.startY);
+    if(d.candidate && A && d.moved && pullDist>14){
+      pushUndo(d.snap);
+      releaseCandidate(d,A);
+      afterMutation();
+    }
+    return;
+  }
+  if(d.kind==="atom"){
+    var a=atomById(d.atomId);
+    if(!d.moved){
+      selected={type:"atom",id:d.atomId}; tone(700,.05,"triangle",.05); updateHUD(); return;
+    }
+    /* trash: the whole cluster goes, or just the one pulled atom;
+       the fading preview already showed exactly what will vanish */
+    if(d.trashArmed && a){
+      pushUndo(d.snap);
+      atoms=atoms.filter(function(x){ return !d.deleteSet[x.id]; });
+      bonds=bonds.filter(function(b){ return !d.deleteSet[b.a]&&!d.deleteSet[b.b]; });
+      selected=null; syncAtomEls(); tone(300,.1,"triangle",.07); buzz(16);
+      afterMutation(); return;
+    }
+    pushUndo(d.snap);
+    if(d.candidate && a && !d.broke){
+      if(d.candidate.valid && d.armed){
+        if(d.candidate.type==="new"){
+          var other=atomById(d.candidate.id);
+          var dx=a.x-other.x, dy=a.y-other.y, dist=Math.hypot(dx,dy);
+          if(dist<2){
+            var fd=freeDirections(other.x,other.y,bondDirsOf(other),1)[0]||0;
+            dx=Math.cos(fd); dy=Math.sin(fd); dist=1;
+          }
+          /* settle the whole cluster so the grabbed atom sits one bond away */
+          var shiftX=other.x+dx/dist*level().bondLen-a.x;
+          var shiftY=other.y+dy/dist*level().bondLen-a.y;
+          (d.single?[d.atomId]:d.comp).forEach(function(cid){
+            var at=atomById(cid);
+            if(at){ at.x+=shiftX; at.y+=shiftY; }
+          });
+        }
+        releaseCandidate(d,a);
+      }else if(!d.candidate.valid && Date.now()-(d.candidateSince||0)>=200){
+        releaseCandidate(d,a);
+      }
+    }
+    afterMutation();
+  }else if(d.kind==="bond"){
+    swipeGlowId=null;
+    if(!d.moved){
+      selected={type:"bond",id:d.bondId}; tone(700,.05,"triangle",.05); updateHUD(); return;
+    }
+    pushUndo(d.snap);
+    afterMutation();
+  }else if(d.kind==="pan"){
+    swipeGlowId=null;
+    if(!d.moved){
+      selected=null; updateHUD();
+      var nowP=Date.now();
+      if(lastTap && nowP-lastTap.t<360 &&
+         Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<48){
+        fitView(96); lastTap=null; tone(600,.07,"triangle",.06);
+      }else lastTap={t:nowP,x:e.clientX,y:e.clientY};
+    }
+  }
+}
+svg.addEventListener("pointerup",endDrag);
+svg.addEventListener("pointercancel",function(e){
+  delete activePointers[e.pointerId];
+  if(Object.keys(activePointers).length<2) pinch=null;
+  if(drag&&drag.longTimer) clearTimeout(drag.longTimer);
+  drag=null; swipeGlowId=null;
+  boardWrap.classList.remove("draggingAtom","overTrash");
+});
+svg.addEventListener("wheel",function(e){
+  e.preventDefault();
+  zoomAt(e.clientX,e.clientY, e.deltaY<0?1.12:0.89);
+},{passive:false});
+function zoomAt(cx,cy,factor){
+  var r=boardWrap.getBoundingClientRect();
+  var px=cx-r.left, py=cy-r.top;
+  var k2=Math.max(0.3,Math.min(2.6,view.k*factor));
+  view.tx=px-(px-view.tx)*(k2/view.k);
+  view.ty=py-(py-view.ty)*(k2/view.k);
+  view.k=k2;
+}
+document.getElementById("fitBtn").addEventListener("click",function(){ fitView(96); });
+function fitViewTarget(padTop){
+  padTop=padTop||0;
+  var size=boardSize();
+  if(!atoms.length){
+    return {k:level().initZoom, tx:size.w/2*(1-level().initZoom),
+            ty:(size.h/2+26)*(1-level().initZoom)};
+  }
+  var minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  atoms.forEach(function(a){
+    var m=radius(a)+22;
+    minX=Math.min(minX,a.x-m); maxX=Math.max(maxX,a.x+m);
+    minY=Math.min(minY,a.y-m); maxY=Math.max(maxY,a.y+m);
+  });
+  var availH=Math.max(120,size.h-padTop);
+  var k=Math.min(size.w/(maxX-minX), availH/(maxY-minY), 1.35);
+  k=Math.max(k,0.3);
+  return {k:k, tx:size.w/2-(minX+maxX)/2*k,
+          ty:padTop+availH/2-(minY+maxY)/2*k};
+}
+function fitView(padTop){ view=fitViewTarget(padTop); }
+/* away from both the home framing and the fitted-whole framing? */
+function viewAway(){
+  function near(v){
+    return Math.abs(view.k-v.k)<0.035 &&
+           Math.abs(view.tx-v.tx)<38 && Math.abs(view.ty-v.ty)<38;
+  }
+  return !near(homeView) && !near(fitViewTarget(96));
+}
+var fitBtnEl=document.getElementById("fitBtn");
+function updateFitBtn(){
+  if(!fitBtnEl) return;
+  var away=viewAway() && !clearBarShown && !(tutorialActive&&tutorialCompleted);
+  fitBtnEl.classList.toggle("away", !away);
+  fitBtnEl.disabled=!away;
+  fitBtnEl.setAttribute("aria-hidden", away?"false":"true");
+}
+
+/* ================= hint: the model structure =================
+   The hint shows the finished molecule as a structure diagram (every
+   atom, hydrogens included, with bond orders) plus one line of advice.
+   It is a sheet to peek at and close, not an overlay to build on. */
+var MODEL_FILL={C:"#2b343b",H:"#eef3f4",O:"#d92c1e",N:"#245fc0",Cl:"#27a83a"};
+function modelPositions(lv){
+  var pos=lv.graph.nodes.map(function(n,i){
+    return i<lv.heavy.length ? {x:n.x,y:n.y} : null;
+  });
+  var byParent={};
+  lv.graph.nodes.forEach(function(n,i){
+    if(i>=lv.heavy.length) (byParent[n.parent]=byParent[n.parent]||[]).push(i);
+  });
+  Object.keys(byParent).forEach(function(p){
+    var parent=+p, kids=byParent[p], dirs=[];
+    lv.bonds.forEach(function(b){
+      var o=b[0]===parent?b[1]:(b[1]===parent?b[0]:null);
+      if(o!==null && o<lv.heavy.length)
+        dirs.push(Math.atan2(lv.heavy[o][2]-lv.heavy[parent][2],
+                             lv.heavy[o][1]-lv.heavy[parent][1]));
+    });
+    var free=freeDirections(0,0,dirs,kids.length);
+    kids.forEach(function(k,i){
+      pos[k]={x:lv.heavy[parent][1]+Math.cos(free[i])*15.5,
+              y:lv.heavy[parent][2]+Math.sin(free[i])*15.5};
+    });
+  });
+  return pos;
+}
+function renderModel(){
+  var lv=level(), pos=modelPositions(lv);
+  document.getElementById("modelTitle").textContent=lv.name;
+  document.getElementById("modelHint").textContent=lv.hint;
+  var minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  pos.forEach(function(q){
+    minX=Math.min(minX,q.x); maxX=Math.max(maxX,q.x);
+    minY=Math.min(minY,q.y); maxY=Math.max(maxY,q.y);
+  });
+  var pad=13;
+  minX-=pad; maxX+=pad; minY-=pad; maxY+=pad;
+  /* keep small molecules from blowing up to fill the sheet */
+  var minSpan=80;
+  if(maxX-minX<minSpan){ var cxm=(minX+maxX)/2; minX=cxm-minSpan/2; maxX=cxm+minSpan/2; }
+  if(maxY-minY<minSpan*0.72){ var cym=(minY+maxY)/2; minY=cym-minSpan*0.36; maxY=cym+minSpan*0.36; }
+  function rad(el){ return el==="H"?5.6:8.2; }
+  var html="";
+  lv.graph.bonds.forEach(function(b){
+    var A=pos[b.a], B=pos[b.b];
+    var elA=lv.graph.nodes[b.a].el, elB=lv.graph.nodes[b.b].el;
+    var dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||1;
+    var ux=dx/d, uy=dy/d, px=-uy, py=ux;
+    var x1=A.x+ux*rad(elA)*0.8, y1=A.y+uy*rad(elA)*0.8;
+    var x2=B.x-ux*rad(elB)*0.8, y2=B.y-uy*rad(elB)*0.8;
+    var offs=b.order===1?[0]:(b.order===2?[-1.15,1.15]:[-1.7,0,1.7]);
+    offs.forEach(function(o){
+      html+='<line x1="'+(x1+px*o)+'" y1="'+(y1+py*o)+'" x2="'+(x2+px*o)+
+            '" y2="'+(y2+py*o)+'" stroke="#8aa3ab" stroke-width="'+
+            (b.order===1?1.7:1.35)+'" stroke-linecap="round"/>';
+    });
+  });
+  lv.graph.nodes.forEach(function(n,i){
+    var q=pos[i], r=rad(n.el);
+    html+='<circle cx="'+q.x+'" cy="'+q.y+'" r="'+r+'" fill="'+MODEL_FILL[n.el]+
+          '" stroke="rgba(0,0,0,.35)" stroke-width="0.7"/>'+
+          '<text x="'+q.x+'" y="'+q.y+'" text-anchor="middle" dy="0.36em" '+
+          'font-size="'+(n.el==="H"?5.2:(n.el.length>1?6.2:7.6))+'" font-weight="900" '+
+          'font-family="Zen Maru Gothic,sans-serif" fill="'+
+          (n.el==="H"?"#33424a":"#ffffff")+'">'+n.el+'</text>';
+  });
+  var svgEl=document.getElementById("modelSvg");
+  svgEl.setAttribute("viewBox",minX+" "+minY+" "+(maxX-minX)+" "+(maxY-minY));
+  svgEl.innerHTML=html;
+}
+
+
+/* ================= tutorial =================
+   Water, learned by doing, tools included: bond an H onto the O
+   (overlapping atoms bond on release), cut that bond with the
+   scissors, bond it again, then add the second H. A finger
+   demonstrates, one caption line, the next thing to touch glows.
+   The layer never blocks the board or the dock, so hint / trash /
+   undo / clear stay usable throughout; wrong moves never trap
+   because the stage is re-derived from the board every frame —
+   undo / trash / clear just move the guide back a step. */
+var tutLayer=document.getElementById("tutorialLayer");
+var tutCaption=document.getElementById("tutCaption");
+var tutText=document.getElementById("tutText");
+var tutDots=document.getElementById("tutDots");
+var tutFinger=document.getElementById("tutFinger");
+var tutBall=document.getElementById("tutBall");
+var tutSourceRing=document.getElementById("tutSourceRing");
+var tutTargetRing=document.getElementById("tutTargetRing");
+function hideTutorialLayer(){
+  tutLayer.classList.remove("show");
+  document.querySelectorAll(".tutGlow").forEach(function(b){
+    b.classList.remove("tutGlow");
+  });
+  tutLastKey="";
+}
+function startTutorial(replay){
+  tutorialReturnIdx=replay?levelIdx:0;
+  tutorialActive=true; tutorialCompleted=false; tutLastKey="";
+  tutStage=0; tutOhAfterCut=0;
+  tutorialLoading=true;
+  loadLevel(WATER_IDX);
+  tutorialLoading=false;
+  /* the O is already waiting in the middle; the H's are the lesson */
+  var size=boardSize();
+  var cx=(size.w/2-view.tx)/view.k, cy=((size.h+110)/2-view.ty)/view.k;
+  spawnAtom("O",cx,cy);
+  selected=null; undoStack=[];
+  tutLayer.classList.add("show");
+  tutCycleStart=Date.now();
+  updateHUD();
+  tone(660,.08,"triangle",.07);
+}
+function finishTutorial(){
+  tutorialActive=false; tutorialCompleted=false; tutorialDone=true;
+  saveProgress(); hideTutorialLayer();
+  loadLevel(tutorialReturnIdx);
+  tone(660,.08,"triangle",.07);
+}
+function tutOhBonds(){
+  return bonds.filter(function(b){
+    var A=atomById(b.a), B=atomById(b.b);
+    return A&&B&&((A.el==="O"&&B.el==="H")||(A.el==="H"&&B.el==="O"));
+  });
+}
+function tutorialStep(){
+  var O=null, looseH=null;
+  atoms.forEach(function(a){
+    if(a.el==="O"&&!O) O=a;
+    if(a.el==="H"&&usedHands(a.id)===0&&!looseH) looseH=a;
+  });
+  var ohBonds=tutOhBonds(), oh=ohBonds.length;
+  /* stage transitions, re-derived from the board: bonding moves to the
+     scissors step, losing the bond some other way (undo / trash /
+     clear / pull) moves back, and bonding past the post-cut count
+     moves on. The cut itself is recorded in swipeWeakenBond. */
+  if(tutStage===0 && oh>=1) tutStage=1;
+  else if(tutStage===1 && oh===0) tutStage=0;
+  else if(tutStage===2){
+    if(oh>tutOhAfterCut) tutStage=3;
+    else if(oh<tutOhAfterCut) tutOhAfterCut=oh;
+  }
+  else if(tutStage===3 && oh===0){ tutStage=2; tutOhAfterCut=0; }
+  var dots=["●○○○","○●○○","○○●○","○○○●"][tutStage];
+  if(tutorialCompleted||(oh>=2&&tutStage>=2))
+    return {key:"done", text:"水、できた！", dots:"●●●●", done:true};
+  if(!O)
+    return {key:"o"+tutStage, text:"Oを真ん中に置こう", dots:dots,
+            srcEl:"O", targetCenter:true};
+  if(tutStage===1){
+    /* scissors lesson: first point at the scissors button, then,
+       once it is on, at the bond itself */
+    var b=ohBonds[0];
+    return {key:"cut"+(cutMode?"-tap":"-btn")+"-"+b.id,
+            text:cutMode?"結合をタップして切ろう":"ハサミで結合を切ろう",
+            dots:dots, ballText:"✂",
+            ballBg:"radial-gradient(circle at 34% 30%,#ff8a7a,#c63a2e 74%)",
+            srcBtnId:cutMode?null:"cutBtn",
+            glowBtnId:cutMode?null:"cutBtn",
+            targetBond:b};
+  }
+  var base={key:"h"+tutStage+"-"+oh,
+            text:tutStage===2?"もう一度、HをOに重ねて離す"
+                 :oh>=1?"もう1個、HをOに重ねて離す":"HをOに重ねて離す",
+            dots:dots, targetAtom:O};
+  if(looseH){ base.srcAtom=looseH; base.srcEl="H"; base.key+="-loose"+looseH.id; }
+  else base.srcEl="H";
+  return base;
+}
+function tutScreenPoint(a){
+  var r=boardWrap.getBoundingClientRect();
+  return {x:a.x*view.k+view.tx+r.left, y:a.y*view.k+view.ty+r.top};
+}
+function updateTutorialVisual(now){
+  if(!tutorialActive) return;
+  var sheetOpen=document.getElementById("modelOverlay").classList.contains("show");
+  tutLayer.style.visibility=sheetOpen?"hidden":"";
+  if(sheetOpen) return;
+  var step=tutorialStep();
+  if(step.key!==tutLastKey){
+    tutLastKey=step.key;
+    tutCycleStart=now;
+    tutText.textContent=step.text;
+    tutDots.textContent=step.dots;
+    tutCaption.classList.toggle("done",!!step.done);
+    document.querySelectorAll(".pal").forEach(function(b){
+      b.classList.toggle("tutGlow",
+        !step.done && !step.srcAtom && b.dataset.el===step.srcEl);
+    });
+    var cutBtnEl=document.getElementById("cutBtn");
+    if(cutBtnEl) cutBtnEl.classList.toggle("tutGlow", step.glowBtnId==="cutBtn");
+    var ballText=step.ballText||step.srcEl;
+    if(ballText){
+      tutBall.textContent=ballText;
+      tutBall.style.background=step.ballBg||GHOST_BG[step.srcEl];
+      tutBall.style.color=(step.srcEl==="H"&&!step.ballText)?"#33424a":"#fff";
+    }
+  }
+  var busy=!!(drag||pinch||paletteDrag);
+  if(step.done||busy){
+    tutFinger.style.opacity="0";
+    tutSourceRing.style.opacity="0";
+    tutTargetRing.style.opacity="0";
+    return;
+  }
+  /* source and target in client coords (the layer is fixed, full-screen) */
+  var src=null, tgt=null;
+  if(step.targetAtom) tgt=tutScreenPoint(step.targetAtom);
+  else if(step.targetBond){
+    var be=bondScreenEnds(step.targetBond);
+    if(be) tgt={x:(be.x1+be.x2)/2, y:(be.y1+be.y2)/2};
+  }else{
+    var r=boardWrap.getBoundingClientRect();
+    tgt={x:r.left+r.width/2, y:r.top+(r.height+110)/2};
+  }
+  if(step.srcAtom) src=tutScreenPoint(step.srcAtom);
+  else if(step.srcBtnId){
+    var sbtn=document.getElementById(step.srcBtnId);
+    if(sbtn){ var sbr=sbtn.getBoundingClientRect();
+      src={x:sbr.left+sbr.width/2, y:sbr.top+sbr.height/2}; }
+  }else if(step.srcEl){
+    var btn=document.querySelector('.pal[data-el="'+step.srcEl+'"]');
+    if(btn){ var br=btn.getBoundingClientRect();
+      src={x:br.left+br.width/2, y:br.top+br.height/2}; }
+  }else src=tgt; /* scissors already on: the finger taps the bond itself */
+  if(!src||!tgt){ tutFinger.style.opacity="0"; return; }
+  /* source ring for a loose atom on the board (tray source glows instead) */
+  if(step.srcAtom){
+    var sr=(radius(step.srcAtom)*view.k+13)*2;
+    tutSourceRing.style.width=sr+"px"; tutSourceRing.style.height=sr+"px";
+    tutSourceRing.style.transform="translate("+(src.x-sr/2)+"px,"+(src.y-sr/2)+"px)";
+    tutSourceRing.style.opacity=String(0.65+0.3*Math.sin(now/420));
+  }else tutSourceRing.style.opacity="0";
+  var reduce=false;
+  try{ reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+  if(reduce){
+    tutFinger.style.transform="translate("+src.x+"px,"+src.y+"px)";
+    tutFinger.style.opacity="0.95";
+    tutTargetRing.style.opacity="0";
+    return;
+  }
+  /* 2.8s loop: appear on the source, carry it onto the target, hold
+     overlapped (target ring shows), fade, repeat */
+  var t=((now-tutCycleStart)%2800)/2800, x, y, op, scale=1, hold=0;
+  function smooth(u){ return u*u*(3-2*u); }
+  if(t<0.16){ x=src.x; y=src.y; op=t/0.16; scale=0.82+0.18*smooth(t/0.16); }
+  else if(t<0.62){
+    var u=smooth((t-0.16)/0.46);
+    x=src.x+(tgt.x-src.x)*u; y=src.y+(tgt.y-src.y)*u; op=1;
+  }else if(t<0.86){ x=tgt.x; y=tgt.y; op=1; hold=1; scale=1-0.07*Math.sin((t-0.62)/0.24*Math.PI); }
+  else{ x=tgt.x; y=tgt.y; op=1-(t-0.86)/0.14; }
+  tutFinger.style.transform="translate("+x+"px,"+y+"px) scale("+scale+")";
+  tutFinger.style.opacity=String(op);
+  if(hold&&(step.targetAtom||step.targetBond)){
+    var tr=((step.targetAtom?radius(step.targetAtom)*view.k:34)+11)*2;
+    tutTargetRing.style.width=tr+"px"; tutTargetRing.style.height=tr+"px";
+    tutTargetRing.style.transform="translate("+(tgt.x-tr/2)+"px,"+(tgt.y-tr/2)+"px)";
+    tutTargetRing.style.opacity="0.95";
+  }else tutTargetRing.style.opacity="0";
+}
+
+/* ================= dex (collection) =================
+   Every cleared molecule is registered on a shelf: all 22 stages in a
+   grid, collected ones as their real 3D shape, the rest as a dark
+   silhouette with a ?. Tapping a card opens it big and rotatable
+   (the same opt3 coordinates and trackball as the completion scene).
+   Cleared state is kept on this device, so the shelf — and the benzene
+   ring part it unlocks — survives a revisit. */
+var SAVE_KEY="tsunagete-tsukure-save-v1";
+function saveProgress(){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      cleared:Object.keys(cleared).map(function(i){ return LEVELS[i].name; }),
+      ringUsed:ringUsed, tutorialDone:tutorialDone
+    }));
+  }catch(e){}
+}
+function loadProgress(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return;
+    var data=JSON.parse(raw);
+    if(data && data.cleared && data.cleared.length){
+      LEVELS.forEach(function(lv,i){
+        if(data.cleared.indexOf(lv.name)>=0) cleared[i]=true;
+      });
+    }
+    if(data) ringUsed=!!data.ringUsed;
+    if(data) tutorialDone=!!data.tutorialDone;
+    if(Object.keys(cleared).length) tutorialDone=true; /* already playing */
+    ringAnnounced=ringUnlocked();
+  }catch(e){}
+}
+function dexModels(lv){
+  var cen=[0,0,0];
+  lv.opt3.forEach(function(q){ cen[0]+=q[0]; cen[1]+=q[1]; cen[2]+=q[2]; });
+  cen=cen.map(function(v){ return v/lv.opt3.length; });
+  return lv.opt3.map(function(q){ return [q[0]-cen[0], q[1]-cen[1], q[2]-cen[2]]; });
+}
+/* ball-and-stick SVG for one level's real shape, painter-sorted by depth.
+   silhouette=true draws the not-yet-made shape as a dark shadow. */
+function dexMoleculeInner(lv, q, W, H, silhouette, gradPrefix, maxS){
+  if(!lv.opt3 || lv.opt3.length!==lv.graph.nodes.length) return "";
+  var models=dexModels(lv);
+  var pts=models.map(function(m){
+    var v=rotVec(q,m);
+    var persp=PERSP_F/(PERSP_F-v[2]);
+    return {x:v[0]*persp, y:-v[1]*persp, z:v[2], p:persp,
+            rMax:Math.hypot(m[0],m[1],m[2])};
+  });
+  var minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9,rMax=0;
+  pts.forEach(function(p){
+    minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x);
+    minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y);
+    rMax=Math.max(rMax,p.rMax);
+  });
+  /* bounds fit, capped by the bounding sphere so rotation stays in frame */
+  var S=Math.min((W-30)/((maxX-minX)+0.5), (H-30)/((maxY-minY)+0.5),
+                 Math.min(W,H)/(2*(rMax+0.3))*0.98, maxS);
+  pts.forEach(function(p){ p.sx=W/2+p.x*S; p.sy=H/2+p.y*S; });
+  function rad(i){
+    var el=lv.graph.nodes[i].el;
+    return Math.max(2.6, Math.min(BASE3[el]*S/72*pts[i].p, W*0.115));
+  }
+  var items=[];
+  lv.graph.bonds.forEach(function(b){
+    items.push({z:(pts[b.a].z+pts[b.b].z)/2, bond:b});
+  });
+  lv.graph.nodes.forEach(function(n,i){ items.push({z:pts[i].z, atom:i}); });
+  items.sort(function(p1,p2){ return p1.z-p2.z; });
+  var offU=Math.max(1.5, Math.min(5, S*0.055));
+  var html="";
+  items.forEach(function(it){
+    if(it.bond){
+      var b=it.bond, A=pts[b.a], B=pts[b.b];
+      var dx=B.sx-A.sx, dy=B.sy-A.sy, d=Math.hypot(dx,dy)||1;
+      var ux=dx/d, uy=dy/d, px=-uy, py=ux;
+      var tA=rad(b.a)*0.82, tB=rad(b.b)*0.82;
+      var x1=A.sx+ux*tA, y1=A.sy+uy*tA, x2=B.sx-ux*tB, y2=B.sy-uy*tB;
+      var offs=b.order===1?[0]:(b.order===2?[-offU,offU]:[-offU*1.5,0,offU*1.5]);
+      var w=b.order===1?Math.max(2.4,Math.min(9,S*0.095))
+                        :Math.max(1.8,Math.min(6,S*0.062));
+      var depthT=Math.max(0,Math.min(1,0.5+it.z*0.24));
+      var col=silhouette?"#0a1a22":lerpCol([96,120,132],[232,242,245],depthT);
+      offs.forEach(function(o){
+        html+='<line stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round" x1="'+
+              (x1+px*o)+'" y1="'+(y1+py*o)+'" x2="'+(x2+px*o)+'" y2="'+(y2+py*o)+'"/>';
+      });
+    }else{
+      var i=it.atom, el=lv.graph.nodes[i].el, p=pts[i], r=rad(i);
+      var fill=silhouette?"#0a1a22":(gradPrefix?"url(#"+gradPrefix+el+")":MODEL_FILL[el]);
+      html+='<g transform="translate('+p.sx+','+p.sy+')">'+
+        '<circle r="'+r+'" fill="'+fill+'" stroke="'+
+        (silhouette?"rgba(255,255,255,.16)":"rgba(0,0,0,.35)")+'" stroke-width="1.1"></circle>';
+      if(!silhouette){
+        var shade=Math.max(0,Math.min(0.5,0.22-p.z*0.2));
+        var hi=0.5+(Math.max(-1,Math.min(1,p.z))*0.22-0.08);
+        if(shade>0.01)
+          html+='<circle r="'+r+'" fill="#04141c" opacity="'+shade.toFixed(3)+'"></circle>';
+        html+='<ellipse cx="'+(-r*0.34)+'" cy="'+(-r*0.42)+'" rx="'+(r*0.34)+
+              '" ry="'+(r*0.2)+'" fill="rgba(255,255,255,'+hi.toFixed(3)+')"></ellipse>';
+        if(r>=6)
+          html+='<text text-anchor="middle" dy="0.36em" font-size="'+
+                (r*(el==="H"?1.0:el.length>1?0.62:0.92))+
+                '" font-family="Zen Maru Gothic,sans-serif" font-weight="900" fill="'+
+                (el==="H"?"#33424a":"#ffffff")+'">'+el+'</text>';
+      }
+      html+='</g>';
+    }
+  });
+  return html;
+}
+function renderDex(){
+  var done=Object.keys(cleared).length;
+  document.getElementById("dexCount").textContent=done+" / "+LEVELS.length;
+  var html="";
+  LEVELS.forEach(function(lv,i){
+    var got=!!cleared[i];
+    html+='<button type="button" class="dexCard'+(got?" got":"")+'" data-i="'+i+
+      '" aria-label="'+(got?lv.name+"。大きく見る":"まだ作っていないお題"+(i+1))+'">'+
+      '<span class="dexNo">'+(i+1)+'</span>'+
+      (got?'<span class="dexCheck" aria-hidden="true">✓</span>'
+          :'<span class="dexQ maru" aria-hidden="true">?</span>')+
+      '<svg viewBox="0 0 120 92" aria-hidden="true">'+
+      dexMoleculeInner(lv, qFromEuler(lv.view3[0],lv.view3[1]), 120, 92, !got, null, 64)+
+      '</svg>'+
+      '<span class="dexName maru">'+(got?lv.name:"？？？")+'</span>'+
+      '<span class="dexFormula">'+formulaHTML(lv.counts)+'</span>'+
+      '</button>';
+  });
+  document.getElementById("dexGrid").innerHTML=html;
+}
+function openDex(){
+  renderDex();
+  document.getElementById("dexOverlay").classList.add("show");
+  tone(740,.07,"triangle",.07);
+}
+function closeDex(){
+  document.getElementById("dexOverlay").classList.remove("show");
+  document.getElementById("dexDetail").classList.remove("show");
+  dexDetailIdx=-1; dexDrag=null;
+}
+var dexDetailIdx=-1, dexQ=[1,0,0,0], dexVel={x:0,y:0}, dexDrag=null;
+function renderDexDetail(){
+  if(dexDetailIdx<0) return;
+  var lv=LEVELS[dexDetailIdx];
+  document.getElementById("dexStageG").innerHTML=
+    dexMoleculeInner(lv, dexQ, 400, 400, !cleared[dexDetailIdx], "dg", 150);
+}
+function openDexDetail(i){
+  dexDetailIdx=i;
+  var lv=LEVELS[i], got=!!cleared[i];
+  document.getElementById("dexDetailName").textContent=got?lv.name:"？？？";
+  document.getElementById("dexDetailFormula").innerHTML=formulaHTML(lv.counts);
+  document.getElementById("dexDetailFact").textContent=got?lv.fact:"";
+  document.getElementById("dexDetailQ").style.display=got?"none":"block";
+  /* start a touch turned away and let it settle, like the completion scene */
+  dexQ=qMul(qFromEuler(-0.12,-0.42), qFromEuler(lv.view3[0],lv.view3[1]));
+  var reduce=false;
+  try{ reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+  dexVel=reduce?{x:0,y:0}:{x:0.0012,y:0.0125};
+  if(reduce) dexQ=qFromEuler(lv.view3[0],lv.view3[1]);
+  renderDexDetail();
+  document.getElementById("dexDetail").classList.add("show");
+  tone(660,.07,"triangle",.07);
+}
+var dexToastTimer=null;
+function showDexToast(){
+  var toast=document.getElementById("dexToast");
+  document.getElementById("dexToastCount").textContent=
+    Object.keys(cleared).length+" / "+LEVELS.length;
+  toast.classList.add("show");
+  var btn=document.getElementById("dexBtn");
+  btn.classList.remove("new"); void btn.offsetWidth; btn.classList.add("new");
+  tone(880,.16,"sine",.08); tone(1175,.2,"sine",.07,.09);
+  clearTimeout(dexToastTimer);
+  dexToastTimer=setTimeout(function(){
+    toast.classList.remove("show"); btn.classList.remove("new");
+  },3000);
+}
+document.getElementById("dexBtn").addEventListener("click",openDex);
+document.getElementById("clearDexBtn").addEventListener("click",openDex);
+document.getElementById("dexToast").addEventListener("click",function(){
+  this.classList.remove("show"); openDex();
+});
+document.getElementById("dexCloseBtn").addEventListener("click",closeDex);
+document.getElementById("dexDetailCloseBtn").addEventListener("click",closeDex);
+document.getElementById("dexBackBtn").addEventListener("click",function(){
+  document.getElementById("dexDetail").classList.remove("show");
+  dexDetailIdx=-1; dexDrag=null; renderDex();
+});
+document.getElementById("dexGrid").addEventListener("click",function(e){
+  var card=e.target.closest?e.target.closest(".dexCard"):null;
+  if(card) openDexDetail(+card.dataset.i);
+});
+document.getElementById("dexPlayBtn").addEventListener("click",function(){
+  if(dexDetailIdx<0) return;
+  var i=dexDetailIdx;
+  closeDex(); loadLevel(i); tone(600,.07,"triangle",.06);
+});
+(function(){
+  var stage=document.getElementById("dexStage");
+  stage.addEventListener("pointerdown",function(e){
+    dexDrag={lastX:e.clientX,lastY:e.clientY};
+    dexVel={x:0,y:0};
+    try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+    e.preventDefault();
+  });
+  stage.addEventListener("pointermove",function(e){
+    if(!dexDrag) return;
+    var dx=e.clientX-dexDrag.lastX, dy=e.clientY-dexDrag.lastY;
+    dexDrag.lastX=e.clientX; dexDrag.lastY=e.clientY;
+    dexQ=qMul(qFromEuler(dy*0.0085,dx*0.0085),dexQ);
+    dexVel.x=dexVel.x*0.45+dy*0.0085*0.55;
+    dexVel.y=dexVel.y*0.45+dx*0.0085*0.55;
+    renderDexDetail();
+  });
+  function endDexDrag(){
+    dexDrag=null;
+    dexVel.x=Math.max(-0.055,Math.min(0.055,dexVel.x));
+    dexVel.y=Math.max(-0.055,Math.min(0.055,dexVel.y));
+  }
+  stage.addEventListener("pointerup",endDexDrag);
+  stage.addEventListener("pointercancel",endDexDrag);
+})();
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Escape") return;
+  if(dexDetailIdx>=0){
+    document.getElementById("dexDetail").classList.remove("show");
+    dexDetailIdx=-1; dexDrag=null;
+  }else if(document.getElementById("dexOverlay").classList.contains("show")){
+    closeDex();
+  }else{
+    document.getElementById("modelOverlay").classList.remove("show");
+  }
+});
+
+/* ================= wire up ================= */
+document.getElementById("clearUndoBtn").addEventListener("click",function(){
+  if(undoStack.length){ restore(undoStack.pop()); tone(440,.07,"triangle",.06); }
+});
+document.getElementById("cutBtn").addEventListener("click",function(){
+  setCutMode(!cutMode);
+  tone(cutMode?880:520,.07,"triangle",.07);
+  if(cutMode) buzz(10);
+});
+document.getElementById("trash").addEventListener("click",function(){
+  if(drag || !selected || selected.type!=="atom") return;
+  var ids=componentOf(selected.id);
+  pushUndo();
+  var idSet={}; ids.forEach(function(id){ idSet[id]=true; });
+  atoms=atoms.filter(function(a){ return !idSet[a.id]; });
+  bonds=bonds.filter(function(b){ return !idSet[b.a]&&!idSet[b.b]; });
+  selected=null; syncAtomEls(); tone(300,.1,"triangle",.07); buzz(16);
+  afterMutation();
+});
+document.getElementById("undoBtn").addEventListener("click",function(){
+  if(undoStack.length){ restore(undoStack.pop()); tone(440,.07,"triangle",.06); }
+});
+document.getElementById("clearBtn").addEventListener("click",function(){
+  if(cutMode) setCutMode(false);
+  if(!atoms.length) return;
+  pushUndo(); atoms=[]; bonds=[]; selected=null; syncAtomEls(); afterMutation();
+});
+document.getElementById("hintBtn").addEventListener("click",function(){
+  renderModel();
+  document.getElementById("modelOverlay").classList.add("show");
+  tone(740,.07,"triangle",.07);
+});
+document.getElementById("tutorialBtn").addEventListener("click",function(){
+  startTutorial(true);
+});
+document.getElementById("tutSkipBtn").addEventListener("click",finishTutorial);
+document.getElementById("tutNextBtn").addEventListener("click",finishTutorial);
+document.querySelectorAll("[data-close]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    document.getElementById(btn.dataset.close).classList.remove("show");
+  });
+});
+document.getElementById("nextBtn").addEventListener("click",function(){
+  loadLevel((levelIdx+1)%LEVELS.length);
+});
+document.getElementById("soundBtn").addEventListener("click",function(){
+  soundOn=!soundOn;
+  this.textContent=soundOn?"♪":"—";
+  this.style.opacity=soundOn?"1":"0.45";
+  if(soundOn) tone(660,.09,"triangle",.08);
+});
+window.addEventListener("resize",function(){
+  updateLevelStripFade();
+  if(settled && scene3 && atoms.length && atoms[0].model){
+    scene3 = fitScale3(atoms.map(function(a){ return a.model; }), rotQ);
+    view = {k:1, tx:0, ty:0};
+    updateProjected();
+  }
+});
+
+loadProgress();
+buildLevelList();
+buildPalette();
+loadLevel(0);
+if(!tutorialDone) startTutorial(false);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
