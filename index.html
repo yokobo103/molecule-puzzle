@@ -7,7 +7,7 @@
 <link rel="icon" href="data:," />
 <title>つなげて作れ！分子パズル</title>
 <meta property="og:title" content="つなげて作れ！分子パズル" />
-<meta property="og:description" content="原子をつないで分子を作る、高校化学レベルのスマホパズル。手が余った原子同士をつなげて、水からカフェインまで22の分子を完成させよう。" />
+<meta property="og:description" content="原子をつないで分子を作る、高校化学レベルのスマホパズル。手が余った原子同士をつなげて、水からカフェインまで50の分子を完成させよう。" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://yokobo103.github.io/molecule-puzzle/" />
 <meta property="og:image" content="https://yokobo103.github.io/molecule-puzzle/ogp.jpg" />
@@ -105,7 +105,8 @@
   }
   #trash svg{width:34px; height:34px; overflow:visible;}
   #trash .lid{transform-origin:4px 7px; transition:transform .15s;}
-  #boardWrap.draggingAtom #trash, #boardWrap.showTrash #trash{opacity:1; transform:none;}
+  #boardWrap.draggingAtom #trash, #boardWrap.showTrash #trash,
+  #boardWrap.tutTrash #trash{opacity:1; transform:none;}
   #boardWrap.showTrash:not(.draggingAtom) #trash{pointer-events:auto; cursor:pointer;}
   #boardWrap.overTrash #trash{background:rgba(200,40,40,.85); border-color:#fff; border-style:solid;
     transform:scale(1.28);}
@@ -137,6 +138,15 @@
   }
   #hud button{pointer-events:auto;}
   #hud .row1{display:flex; align-items:center; gap:6px;}
+  /* chapter door: layers mark + which chapter you are in */
+  #chapBtn{
+    flex:0 0 auto; height:32px; min-height:32px; padding:0 10px 0 8px;
+    border-radius:999px; border:1px solid rgba(255,255,255,.28);
+    background:rgba(255,255,255,.09); color:#fff;
+    display:flex; align-items:center; gap:5px;
+    font-size:12.5px; font-weight:900; line-height:1; white-space:nowrap;
+  }
+  #chapBtn svg{width:16px; height:16px; color:#ffd34d; flex:0 0 auto;}
   /* stage numbers: one slim strip that scrolls sideways, so any number
      of stages fits without squeezing the board */
   #levelList{display:flex; flex:1; min-width:0; gap:3px; overflow-x:auto;
@@ -188,10 +198,17 @@
   }
   #tutorialBtn svg{width:17px; height:17px; color:#ffd34d; flex:0 0 auto;}
   #hud .row2{display:flex; align-items:center; gap:8px; margin-top:5px; min-height:34px;}
+  /* dex / footprints / sound live in the lower row, right-aligned under
+     the あそび方 pill, so the stage strip gets the whole top row */
+  .hudTools{display:flex; align-items:center; gap:6px; flex:0 0 auto; margin-left:auto;}
   #targetName{font-size:21px; font-weight:900; line-height:1.1; margin:0; white-space:nowrap;}
+  /* p-ヒドロキシアゾベンゼン: a long name shrinks instead of pushing
+     the formula and the free-hand pill off the HUD */
+  #targetName.longName{font-size:17px;}
+  #targetName.longName.xlongName{font-size:14px;}
   #targetFormula{font-size:16px; font-weight:900; color:#ffd34d; white-space:nowrap;}
   #targetFormula sub{font-size:.68em;}
-  #prog{margin-left:auto; font-size:11.5px; font-weight:800; color:#b9d2cc; white-space:nowrap;}
+  #prog{font-size:11.5px; font-weight:800; color:#b9d2cc; white-space:nowrap;}
   #freePill{
     display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
     border:1.5px dashed var(--amber); color:#fff;
@@ -201,6 +218,14 @@
   #freePill .dot{width:9px; height:9px; border-radius:50%; border:2.2px solid var(--amber); flex:0 0 auto;}
   #freePill.calm{border-style:solid; border-color:#35d07f; background:rgba(53,208,127,.16);}
   #freePill.calm .dot{border-color:#35d07f; background:#35d07f;}
+  /* phones: trim the row so the stage strip keeps a few numbers visible */
+  @media (max-width:560px){
+    #hud .row1{gap:4px;}
+    #chapBtn{padding:0 8px 0 7px;}
+    #tutorialBtn{padding:0 9px 0 7px;}
+    .lvl{width:31px;}
+    .lvl .no{width:21px; height:21px; font-size:11.5px;}
+  }
 
   /* overlays (model / help, on demand only) */
   .overlay{
@@ -312,9 +337,20 @@
     border:1px solid var(--line); background:var(--panel); color:var(--ink);
     border-radius:999px; padding:4px 2px; font-size:12.5px; font-weight:800; min-height:40px;
     display:flex; align-items:center; justify-content:center; gap:2px;
+    /* buttons are tapped, never dragged: no text selection, no drag ghost */
+    user-select:none; -webkit-user-select:none; -webkit-user-drag:none;
+    touch-action:manipulation;
   }
   .act svg{width:22px; height:22px; flex:0 0 auto;}
-  .act.on{background:#c63a2e; border-color:#c63a2e; color:#fff;}
+  /* scissors ON: red, glowing, pulsing — unmistakably active until one
+     cut uses them up (they switch themselves off) or they are tapped off */
+  .act.on{background:#c63a2e; border-color:#c63a2e; color:#fff;
+    box-shadow:0 0 0 3px rgba(198,58,46,.35), 0 0 16px rgba(198,58,46,.65);
+    animation:cutBtnPulse 1s ease-in-out infinite;}
+  @keyframes cutBtnPulse{
+    50%{box-shadow:0 0 0 6px rgba(198,58,46,.18), 0 0 26px rgba(198,58,46,.95);}
+  }
+  @media (prefers-reduced-motion: reduce){ .act.on{animation:none;} }
   /* fit-whole floats in the board corner, only once zoom/pan has
      left the home framing */
   #fitBtn{
@@ -367,10 +403,17 @@
   .pal[data-el="O"] .ball{background:radial-gradient(circle at 34% 30%,#ff8a7a,#c81e1e 74%);}
   .pal[data-el="N"] .ball{background:radial-gradient(circle at 34% 30%,#7db1f2,#1d55b8 74%);}
   .pal[data-el="Cl"] .ball{background:radial-gradient(circle at 34% 30%,#8fe388,#1f9d2e 74%); font-size:15px;}
+  .pal[data-el="S"] .ball{background:radial-gradient(circle at 34% 30%,#ffe873,#d9a406 74%); color:#4a3800;}
+  .pal[data-el="P"] .ball{background:radial-gradient(circle at 34% 30%,#ffb066,#e06a00 74%);}
+  .pal[data-el="F"] .ball{background:radial-gradient(circle at 34% 30%,#a8ecd0,#14967a 74%); color:#063f33;}
+  /* five hands (phosphorus): smaller dots so the column fits the tray */
+  .pal .hands.many{gap:2px;}
+  .pal .hands.many i{width:5.5px; height:5.5px;}
   @media (max-width:560px){
     .act{font-size:11.5px;}
     #prog{display:none;} /* long formulas (caffeine) need the room */
-    #targetName{font-size:19px;} #targetFormula{font-size:14.5px;}
+    #targetName{font-size:17px;} #targetName.longName{font-size:14px;}
+    #targetFormula{font-size:13.5px;}
   }
 
   .pal .left{
@@ -399,7 +442,8 @@
   #dock.clear #toolbar, #dock.clear #palette{display:none;}
   #dock.clear #clearBar{display:flex;}
   #clearBar .ttl{display:flex; align-items:baseline; gap:10px;}
-  #clearTitle{font-size:20px; font-weight:900; margin:0; color:var(--ink);}
+  #clearTitle{font-size:20px; font-weight:900; margin:0; color:var(--ink); white-space:nowrap;}
+  #clearTitle.longName{font-size:16.5px;}
   #clearFormula{font-size:16px; font-weight:900; color:var(--amber);}
   #clearFormula sub{font-size:.68em;}
   /* the one completion line (lv.fact): shown in full, never clamped.
@@ -427,27 +471,55 @@
   #toolbar{display:flex; flex-direction:column;}
 
   /* ---- dex (collection): book button in the HUD, full-screen shelf ---- */
-  #dexBtn{
+  #dexBtn,#achBtn{
     flex:0 0 auto; position:relative;
     border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.07); color:#fff;
     border-radius:50%; width:32px; height:32px; min-height:32px; padding:0;
     display:grid; place-items:center;
   }
   #dexBtn svg{width:19px; height:19px;}
-  #dexBadge{
+  #achBtn svg{width:20px; height:20px; color:var(--amber);}
+  #dexBadge,#achBadge{
     position:absolute; top:-6px; right:-7px; min-width:18px; height:18px; padding:0 4px;
     border-radius:999px; background:var(--amber); color:#2a1c00;
     font-size:11px; font-weight:900; display:grid; place-items:center;
     border:2px solid rgba(6,24,31,.85); line-height:1;
   }
-  #dexBtn.new{animation:dexGlow 1.15s ease-in-out 2;}
-  #dexBtn.new #dexBadge{animation:dexPop .55s ease-in-out 2;}
+  #dexBtn.new,#achBtn.new{animation:dexGlow 1.15s ease-in-out 2;}
+  #dexBtn.new #dexBadge,#achBtn.new #achBadge{animation:dexPop .55s ease-in-out 2;}
   @keyframes dexGlow{
     0%,100%{box-shadow:0 0 0 0 rgba(255,176,46,0);}
     50%{box-shadow:0 0 0 5px rgba(255,176,46,.55), 0 0 18px rgba(255,176,46,.8);}
   }
   @keyframes dexPop{0%,100%{transform:scale(1);}45%{transform:scale(1.45);}}
-  @media (prefers-reduced-motion: reduce){ #dexBtn.new, #dexBtn.new #dexBadge{animation:none;} }
+  @media (prefers-reduced-motion: reduce){ #dexBtn.new, #dexBtn.new #dexBadge, #achBtn.new, #achBtn.new #achBadge{animation:none;} }
+  /* phones: the three icons now share the lower row with the target name,
+     formula and free-hand pill, so everything in that row trims a little.
+     The longest name (p-ヒドロキシアゾベンゼン) wraps to two short lines
+     instead of pushing the icons out; the row height does not grow. */
+  @media (max-width:560px){
+    #hud .row2{gap:5px;}
+    .hudTools{gap:4px;}
+    #dexBtn,#achBtn,#soundBtn{width:30px; height:30px; min-height:30px;}
+    #freePill{padding:3px 8px;}
+    #targetName.longName.xlongName{
+      font-size:12.5px; white-space:normal; line-height:1.15; min-width:0;
+    }
+  }
+  @media (max-width:400px){
+    #targetName{font-size:15.5px;} #targetName.longName{font-size:13px;}
+    #targetName.longName.xlongName{font-size:12px;}
+    #targetFormula{font-size:13px;}
+  }
+  @media (max-width:340px){
+    #hud .row2{gap:4px;}
+    .hudTools{gap:3px;}
+    #dexBtn,#achBtn,#soundBtn{width:28px; height:28px; min-height:28px;}
+    #freePill{padding:3px 6px;}
+    #targetName{font-size:14px;} #targetName.longName{font-size:12px;}
+    #targetName.longName.xlongName{font-size:11.5px;}
+    #targetFormula{font-size:12px;}
+  }
   /* registration toast: book + count, floats clear of the molecule */
   #dexToast{
     position:absolute; right:12px; top:100px; z-index:7;
@@ -460,8 +532,31 @@
   #dexToast.show{display:flex; cursor:pointer; animation:dexToastIn .3s ease-out;}
   @keyframes dexToastIn{from{opacity:0; transform:translateY(-8px) scale(.92);}}
   @media (prefers-reduced-motion: reduce){ #dexToast.show{animation:none;} }
+  /* achievement toast: stacks under the dex toast on the same side,
+     one card per unlock moment even when several land together */
+  #achToast{
+    position:absolute; right:12px; top:100px; z-index:7;
+    display:none; align-items:center; gap:9px; max-width:calc(100% - 24px);
+    background:rgba(6,24,31,.88); backdrop-filter:blur(4px);
+    border:1.5px solid var(--amber); border-radius:18px; color:#fff;
+    padding:8px 16px 9px 12px;
+    box-shadow:0 10px 26px rgba(0,0,0,.4);
+  }
+  #achToast.belowDex{top:150px;}
+  #achToast .achToastHead{font-size:11px; font-weight:900; color:#ffd34d; letter-spacing:.14em; margin-bottom:5px;}
+  #achToastNames{display:flex; flex-direction:column; gap:6px;
+    font-size:16.5px; font-weight:900; line-height:1.35;}
+  .achToastRow{display:flex; align-items:center; gap:10px;}
+  .achToastIco{
+    flex:0 0 auto; width:38px; height:38px; border-radius:50%;
+    display:grid; place-items:center;
+    background:rgba(231,154,18,.18); border:1px solid rgba(255,176,46,.6);
+  }
+  .achToastIco svg{width:32px; height:32px; display:block;}
+  #achToast.show{display:flex; cursor:pointer; animation:dexToastIn .3s ease-out;}
+  @media (prefers-reduced-motion: reduce){ #achToast.show{animation:none;} }
 
-  #dexOverlay,#dexDetail{
+  #dexOverlay,#dexDetail,#achOverlay,#chapOverlay{
     position:fixed; inset:0; z-index:40; display:none; flex-direction:column;
     color:#fff;
     background:
@@ -469,14 +564,17 @@
       linear-gradient(160deg,var(--board1),var(--board2));
   }
   #dexDetail{z-index:41;}
-  #dexOverlay.show,#dexDetail.show{display:flex;}
+  #achOverlay{z-index:42;}
+  #dexOverlay.show,#dexDetail.show,#achOverlay.show,#chapOverlay.show{display:flex;}
   .dexHead{
     width:min(880px,100%); margin:0 auto; padding:14px 16px 8px;
     display:flex; align-items:center; gap:10px;
   }
   .dexHead h2{margin:0; font-size:23px; font-weight:900;}
   .dexHead .dexBookIco{width:26px; height:26px; color:var(--amber);}
-  #dexCount{font-size:16px; font-weight:900; color:#ffd34d;}
+  .dexHead .achFootIco{width:28px; height:28px; color:var(--amber);}
+  #dexCount,#achCount,#chapCount{font-size:16px; font-weight:900; color:#ffd34d;}
+  .dexHead .chapIco{width:24px; height:24px; color:var(--amber);}
   .dexHead .spacer{flex:1;}
   .dexRoundBtn{
     flex:0 0 auto; width:40px; height:40px; min-height:40px; border-radius:50%;
@@ -524,6 +622,10 @@
     text-shadow:0 2px 10px rgba(0,0,0,.6); pointer-events:none;
   }
   .dexName{font-size:12.5px; font-weight:900; line-height:1.25; text-align:center; white-space:nowrap;}
+  /* the long azo name wraps to two lines; its picture gives up the room */
+  .dexCard.longName svg{height:62px;}
+  @media (min-width:700px){ .dexCard.longName svg{height:78px;} }
+  .dexName.longName{font-size:10.5px; line-height:1.2; white-space:normal;}
   .dexCard:not(.got) .dexName{color:#7e97a0;}
   .dexFormula{font-size:12px; font-weight:900; color:#ffd34d; line-height:1.25;}
   .dexFormula sub{font-size:.68em;}
@@ -550,6 +652,7 @@
     padding:4px 20px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   }
   #dexDetailName{display:inline; font-size:27px; font-weight:900; margin:0;}
+  #dexDetailName.longName{font-size:20px;}
   #dexDetailFormula{font-size:17px; font-weight:900; color:#ffd34d; margin-left:10px;}
   #dexDetailFormula sub{font-size:.68em;}
   /* same single completion line as the clear bar */
@@ -562,6 +665,93 @@
     display:block; margin:13px auto 0; width:68px; height:46px; min-height:46px; border-radius:999px;
     border:1px solid var(--amber); background:var(--amber); color:#2a1c00;
     font-size:19px; font-weight:900; padding:0 0 0 3px;
+  }
+  /* door from the dex shelf to the footprints, and the footprints list:
+     unlocked rows say what happened, locked rows stay ??? */
+  #dexAchBtn{
+    flex:0 0 auto; height:40px; min-height:40px; padding:0 13px 0 10px;
+    border-radius:999px; border:1.5px solid rgba(231,154,18,.65);
+    background:rgba(231,154,18,.14); color:#fff;
+    display:flex; align-items:center; gap:6px;
+    font-size:13.5px; font-weight:900; white-space:nowrap;
+  }
+  #dexAchBtn svg{width:19px; height:19px; color:var(--amber);}
+  #achList{
+    flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    width:min(640px,100%); margin:0 auto;
+    padding:8px 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .achCard{
+    display:flex; align-items:center; gap:14px;
+    padding:13px 16px; border-radius:16px;
+    border:1px solid rgba(255,255,255,.13); background:rgba(255,255,255,.04);
+  }
+  .achCard.got{border-color:rgba(255,176,46,.55); background:rgba(255,255,255,.08);}
+  .achMedal{
+    flex:0 0 auto; width:54px; height:54px; border-radius:50%;
+    display:grid; place-items:center;
+    background:rgba(255,255,255,.05); color:#7e97a0;
+    border:1px solid rgba(255,255,255,.14);
+    font-size:20px; font-weight:900;
+  }
+  .achCard.got .achMedal{background:rgba(231,154,18,.18); color:var(--amber);
+    border-color:rgba(255,176,46,.6);}
+  .achMedal svg{width:41px; height:41px; display:block;}
+  /* locked: only the picture's faint silhouette shows, name stays ??? */
+  .achCard:not(.got) .achMedal svg{opacity:.2; filter:grayscale(1) brightness(1.9);}
+  .achName{font-size:17px; font-weight:900; line-height:1.3;}
+  .achCard:not(.got) .achName{color:#7e97a0; letter-spacing:.16em;}
+  .achDesc{font-size:13px; font-weight:700; line-height:1.5; color:#b9d2cc; margin-top:2px;}
+  .achCard:not(.got) .achDesc{color:#5f7880; letter-spacing:.16em;}
+  .achCheck{margin-left:auto; flex:0 0 auto; font-size:19px; font-weight:900; color:var(--amber);}
+
+  /* ---- chapters: pick any of the six, each with its clear count ---- */
+  #chapList{
+    flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    width:min(640px,100%); margin:0 auto;
+    padding:8px 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .chapCard{
+    display:block; width:100%; text-align:left; color:#fff;
+    padding:14px 16px 15px; border-radius:16px;
+    border:1px solid rgba(255,255,255,.13); background:rgba(255,255,255,.04);
+  }
+  .chapCard:active{transform:scale(.985);}
+  .chapCard.done{border-color:rgba(255,176,46,.55); background:rgba(255,255,255,.08);}
+  .chapCard.now{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);}
+  .chapTop{display:flex; align-items:baseline; gap:10px;}
+  .chapNo{font-size:11px; font-weight:900; letter-spacing:.14em; color:#ffd34d; white-space:nowrap;}
+  .chapTitle{font-size:18px; font-weight:900; line-height:1.3;}
+  .chapNum{margin-left:auto; font-size:15px; font-weight:900; color:#ffd34d; white-space:nowrap;}
+  .chapCheck{color:var(--amber); font-size:17px;}
+  .chapSub{display:block; margin-top:3px; font-size:12.5px; font-weight:700; color:#b9d2cc;}
+  .chapBar{display:block; margin-top:10px; height:7px; border-radius:999px;
+    background:rgba(255,255,255,.12); overflow:hidden;}
+  .chapBar i{display:block; height:100%; border-radius:999px; background:var(--amber);}
+  /* dex shelf, grouped under chapter headings */
+  .dexChapHead{grid-column:1/-1; display:flex; align-items:baseline; gap:10px; padding:14px 2px 0;}
+  .dexChapHead:first-child{padding-top:2px;}
+  .dexChapNo{font-size:11px; font-weight:900; letter-spacing:.14em; color:#ffd34d; white-space:nowrap;}
+  .dexChapTitle{font-size:16px; font-weight:900; line-height:1.3;}
+  .dexChapNum{margin-left:auto; font-size:13px; font-weight:900; color:#ffd34d; white-space:nowrap;}
+  /* chapter-clear sheet: what the chapter's molecules had in common */
+  #chapClearOverlay{
+    position:fixed; inset:0; z-index:43; display:none;
+    align-items:center; justify-content:center; padding:16px;
+    background:rgba(5,18,24,.55); backdrop-filter:blur(2px);
+  }
+  #chapClearOverlay.show{display:flex;}
+  #chapClearSheet{max-width:440px;}
+  #chapClearKicker{font-size:12px; font-weight:900; letter-spacing:.16em; color:var(--amber);}
+  #chapClearNote{text-align:left;}
+  #chapClearAch{font-weight:900; color:var(--amber);}
+  #chapClearAch:empty{display:none;}
+  @media (max-width:820px){
+    #chapClearOverlay{align-items:flex-end; padding:0;}
+    #chapClearSheet{border-radius:20px 20px 0 0; max-width:none;
+      padding-bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));}
   }
 </style>
 </head>
@@ -586,6 +776,15 @@
         <radialGradient id="gCl" cx="35%" cy="30%" r="80%">
           <stop offset="0%" stop-color="#8fe388"/><stop offset="74%" stop-color="#1f9d2e"/>
         </radialGradient>
+        <radialGradient id="gS" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ffe873"/><stop offset="74%" stop-color="#d9a406"/>
+        </radialGradient>
+        <radialGradient id="gP" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ffb066"/><stop offset="74%" stop-color="#e06a00"/>
+        </radialGradient>
+        <radialGradient id="gF" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#a8ecd0"/><stop offset="74%" stop-color="#14967a"/>
+        </radialGradient>
       </defs>
       <g id="world">
         <g id="bondLayer"></g>
@@ -605,16 +804,20 @@
 
     <header id="hud" aria-label="お題">
       <div class="row1">
+        <button id="chapBtn" type="button" aria-label="章を選ぶ" title="章を選ぶ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 8l-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span id="chapBtnLabel">1章</span></button>
         <nav id="levelList" aria-label="お題一覧"></nav>
-        <button id="dexBtn" type="button" aria-label="図鑑を開く" title="図鑑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg><span id="dexBadge">0</span></button>
-        <button id="soundBtn" type="button" aria-label="音のオン・オフ">♪</button>
         <button id="tutorialBtn" type="button" aria-label="あそび方（チュートリアル）" title="あそび方"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5Z" fill="currentColor" stroke="none"/></svg><span>あそび方</span></button>
       </div>
       <div class="row2">
         <h1 id="targetName" class="maru"></h1>
         <span id="targetFormula"></span>
-        <span id="prog"></span>
         <span id="freePill" aria-label="余った手"><span class="dot"></span><span id="freePillText">—</span></span>
+        <span id="prog"></span>
+        <div class="hudTools">
+          <button id="dexBtn" type="button" aria-label="図鑑を開く" title="図鑑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg><span id="dexBadge">0</span></button>
+          <button id="achBtn" type="button" aria-label="化学者の足跡を開く" title="化学者の足跡"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-12 8 13)"><ellipse cx="8" cy="14.5" rx="3.1" ry="4.6"/><circle cx="5.2" cy="8.6" r="1.25"/><circle cx="8" cy="7.6" r="1.35"/><circle cx="10.8" cy="8.6" r="1.15"/></g><g transform="rotate(-12 16.5 10)" opacity=".72"><ellipse cx="16.5" cy="11.5" rx="2.7" ry="4"/><circle cx="14.1" cy="6.4" r="1.05"/><circle cx="16.5" cy="5.6" r="1.15"/><circle cx="18.9" cy="6.4" r="1"/></g></svg><span id="achBadge">0</span></button>
+          <button id="soundBtn" type="button" aria-label="音のオン・オフ">♪</button>
+        </div>
       </div>
     </header>
     <div id="rotateHint" aria-hidden="true">↻</div>
@@ -624,6 +827,7 @@
     <button id="fitBtn" type="button" aria-label="全体を表示" title="全体を表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>全体</span></button>
     <div id="msg" aria-live="polite"></div>
     <div id="dexToast" role="button" aria-label="図鑑に登録された。図鑑を開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg><span id="dexToastCount"></span></div>
+    <div id="achToast" role="button" aria-label="実績解除。化学者の足跡を開く"><div><div class="achToastHead">実績解除</div><div id="achToastNames" class="maru"></div></div></div>
 
     <div class="overlay" id="modelOverlay">
       <div class="sheet" id="modelSheet">
@@ -670,6 +874,7 @@
     <h2 class="maru">図鑑</h2>
     <span id="dexCount"></span>
     <span class="spacer"></span>
+    <button id="dexAchBtn" type="button" aria-label="化学者の足跡を開く" title="化学者の足跡"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-12 8 13)"><ellipse cx="8" cy="14.5" rx="3.1" ry="4.6"/><circle cx="5.2" cy="8.6" r="1.25"/><circle cx="8" cy="7.6" r="1.35"/><circle cx="10.8" cy="8.6" r="1.15"/></g><g transform="rotate(-12 16.5 10)" opacity=".72"><ellipse cx="16.5" cy="11.5" rx="2.7" ry="4"/><circle cx="14.1" cy="6.4" r="1.05"/><circle cx="16.5" cy="5.6" r="1.15"/><circle cx="18.9" cy="6.4" r="1"/></g></svg><span>足跡</span></button>
     <button class="dexRoundBtn" type="button" id="dexCloseBtn" aria-label="図鑑を閉じる">✕</button>
   </div>
   <div id="dexGrid"></div>
@@ -703,6 +908,15 @@
         <radialGradient id="dgCl" cx="35%" cy="30%" r="80%">
           <stop offset="0%" stop-color="#8fe388"/><stop offset="74%" stop-color="#1f9d2e"/>
         </radialGradient>
+        <radialGradient id="dgS" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ffe873"/><stop offset="74%" stop-color="#d9a406"/>
+        </radialGradient>
+        <radialGradient id="dgP" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ffb066"/><stop offset="74%" stop-color="#e06a00"/>
+        </radialGradient>
+        <radialGradient id="dgF" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#a8ecd0"/><stop offset="74%" stop-color="#14967a"/>
+        </radialGradient>
       </defs>
       <g id="dexStageG"></g>
     </svg>
@@ -715,20 +929,55 @@
     <button id="dexPlayBtn" type="button" aria-label="このお題を作る" title="このお題を作る">▶</button>
   </div>
 </section>
+<section id="achOverlay" role="dialog" aria-modal="true" aria-label="化学者の足跡">
+  <div class="dexHead">
+    <svg class="achFootIco" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-12 8 13)"><ellipse cx="8" cy="14.5" rx="3.1" ry="4.6"/><circle cx="5.2" cy="8.6" r="1.25"/><circle cx="8" cy="7.6" r="1.35"/><circle cx="10.8" cy="8.6" r="1.15"/></g><g transform="rotate(-12 16.5 10)" opacity=".72"><ellipse cx="16.5" cy="11.5" rx="2.7" ry="4"/><circle cx="14.1" cy="6.4" r="1.05"/><circle cx="16.5" cy="5.6" r="1.15"/><circle cx="18.9" cy="6.4" r="1"/></g></svg>
+    <h2 class="maru">化学者の足跡</h2>
+    <span id="achCount"></span>
+    <span class="spacer"></span>
+    <button class="dexRoundBtn" type="button" id="achCloseBtn" aria-label="化学者の足跡を閉じる">✕</button>
+  </div>
+  <div id="achList"></div>
+</section>
+<section id="chapOverlay" role="dialog" aria-modal="true" aria-label="章を選ぶ">
+  <div class="dexHead">
+    <svg class="chapIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 8l-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+    <h2 class="maru">章を選ぶ</h2>
+    <span id="chapCount"></span>
+    <span class="spacer"></span>
+    <button class="dexRoundBtn" type="button" id="chapCloseBtn" aria-label="章選択を閉じる">✕</button>
+  </div>
+  <div id="chapList"></div>
+</section>
+<div id="chapClearOverlay" role="dialog" aria-modal="true" aria-label="章クリア">
+  <div class="sheet" id="chapClearSheet">
+    <div id="chapClearKicker">CHAPTER 1 クリア</div>
+    <h2 id="chapClearTitle" class="maru"></h2>
+    <p id="chapClearNote"></p>
+    <p id="chapClearAch"></p>
+    <div class="btns">
+      <button class="act" type="button" id="chapClearListBtn">章を選ぶ</button>
+      <button class="act" type="button" id="chapClearCloseBtn">とじる</button>
+      <button class="act primary" type="button" id="chapClearNextBtn">次の章へ →</button>
+    </div>
+  </div>
+</div>
 <div id="tutorialLayer" aria-live="polite">
   <div class="tutRing" id="tutSourceRing"></div>
   <div class="tutRing" id="tutTargetRing"></div>
   <div id="tutFinger" aria-hidden="true"><span id="tutBall">H</span><span id="tutTouch"></span></div>
-  <div id="tutCaption"><span id="tutDots" aria-hidden="true">●○○○</span><span id="tutText"></span><button id="tutSkipBtn" type="button" aria-label="スキップ">✕</button><button id="tutNextBtn" type="button" aria-label="お題へ">▶</button></div>
+  <div id="tutCaption"><span id="tutDots" aria-hidden="true">●○○○○○</span><span id="tutText"></span><button id="tutSkipBtn" type="button" aria-label="スキップ">✕</button><button id="tutNextBtn" type="button" aria-label="お題へ">▶</button></div>
 </div>
 <div id="ghost"></div>
 
 <script>
 "use strict";
 /* ================= data ================= */
-var VALENCE = {C:4, H:1, O:2, N:3, Cl:1};
-var EL_NAME = {C:"炭素", H:"水素", O:"酸素", N:"窒素", Cl:"塩素"};
-var EL_R = {C:30, H:19, O:29, N:29, Cl:30};
+var VALENCE = {C:4, H:1, O:2, N:3, Cl:1, S:2, P:5, F:1};
+var EL_NAME = {C:"炭素", H:"水素", O:"酸素", N:"窒素", Cl:"塩素", S:"硫黄", P:"リン", F:"フッ素"};
+var EL_R = {C:30, H:19, O:29, N:29, Cl:30, S:32, P:31, F:27};
+/* light balls carry dark letters so the symbol stays readable */
+var EL_TEXT = {H:"#33424a", S:"#4a3800", F:"#063f33"};
 
 /* heavy-atom skeleton; hydrogens are implied by leftover valence */
 var LEVELS = [
@@ -740,18 +989,32 @@ var LEVELS = [
    fact:"水に溶けると塩酸になる。実は自分の胃の中にも入ってて、食べ物を溶かす役目をしてる",
    heavy:[["H",34,50],["Cl",66,50]], bonds:[[0,1,1]],
    opt3:[[-0.64,0,0],[0.63,0,0]], view3:[0.32,-0.4]},
+  {name:"フッ化水素", hint:"Fの手は1本",
+   fact:"水に溶けるとフッ酸になって、ガラスまで溶かす。半導体の洗浄や、フライパンのコーティングの材料づくりに使われる。小さいのに、扱いはかなり慎重",
+   heavy:[["F",50,58]], bonds:[],
+   opt3:[[0.46,0,0],[-0.46,0,0]], view3:[0.32,0.42]},
   {name:"水", hint:"OにHを2つ",
    fact:"折れた形のおかげで氷が水に浮く。もし沈んだら、冬の湖は底から凍って魚が全滅してた。体の約60%もこれ",
    heavy:[["O",50,46]], bonds:[],
    opt3:[[0,0.12,0],[-0.76,-0.47,0],[0.76,-0.47,0]], view3:[0.38,-0.42]},
-  {name:"メタン", hint:"CにHを4つ",
-   fact:"天然ガスの主成分で、牛のげっぷにも入ってる。手が全部埋まってるから他の分子には塩対応だけど、燃えるときは勢いがいい",
-   heavy:[["C",50,50]], bonds:[],
-   opt3:[[0,0,0],[0.63,0.63,0.63],[0.63,-0.63,-0.63],[-0.63,0.63,-0.63],[-0.63,-0.63,0.63]], view3:[0.42,0.55]},
+  {name:"硫化水素", hint:"SにHを2つ",
+   fact:"温泉や腐った卵の匂いの正体。水と似た折れた形だけど、角度は約92°でほぼ直角。濃くなると匂いを感じる神経が麻痺して、気づかないうちに危険になる",
+   heavy:[["S",50,44]], bonds:[],
+   opt3:[[0,0.42,0],[-0.96,-0.51,0],[0.96,-0.51,0]], view3:[0.38,0.42]},
   {name:"アンモニア", hint:"NにHを3つ",
    fact:"肥料の原料で世界の食料を支えてる。でも匂いは強烈で目にしみる。空気から作れるようになって、食料が増えた",
    heavy:[["N",50,50]], bonds:[],
    opt3:[[0,0.28,0],[0,-0.09,0.93],[-0.81,-0.09,-0.47],[0.81,-0.09,-0.47]], view3:[0.32,-0.38]},
+  {name:"メタン", hint:"CにHを4つ",
+   fact:"天然ガスの主成分で、牛のげっぷにも入ってる。手が全部埋まってるから他の分子には塩対応だけど、燃えるときは勢いがいい",
+   heavy:[["C",50,50]], bonds:[],
+   opt3:[[0,0,0],[0.63,0.63,0.63],[0.63,-0.63,-0.63],[-0.63,0.63,-0.63],[-0.63,-0.63,0.63]], view3:[0.42,0.55]},
+  {name:"クロロホルム", hint:"CにClを3つ",
+   fact:"甘い匂いの液体で、昔は麻酔に使われた。でも肝臓や心臓への負担が大きいので、今は麻酔には使われていない。水を塩素で消毒するときにも、ごく少量できることがある",
+   heavy:[["C",50,52],["Cl",24,36],["Cl",76,36],["Cl",50,84]],
+   bonds:[[0,1,1],[0,2,1],[0,3,1]],
+   /* tetrahedral: the three Cl spread below, H on top */
+   opt3:[[0,0,0],[1.66,-0.59,0],[-0.83,-0.59,1.44],[-0.83,-0.59,-1.44],[0,1.08,0]], view3:[0.42,0.48]},
   {name:"酸素", hint:"O同士、二重結合",
    fact:"空気の約21%はこれ。二重結合でしっかり組んでるのに、相手がいればすぐ反応したがる。火が燃えるのも、鉄が錆びるのも、こいつの仕業",
    heavy:[["O",36,50],["O",64,50]], bonds:[[0,1,2]],
@@ -764,6 +1027,16 @@ var LEVELS = [
    fact:"空気の約78%を占めるのに、三重結合ががっちりしすぎて、ほとんど誰とも反応しない無口なやつ。だから肥料に変えるのが大仕事だった",
    heavy:[["N",36,50],["N",64,50]], bonds:[[0,1,3]],
    opt3:[[-0.55,0,0],[0.55,0,0]], view3:[0.3,-0.46]},
+  {name:"過酸化水素", hint:"H−O−O−H",
+   fact:"水に酸素をもう1個くっつけた分子。オキシドールを傷口に付けると泡が出るのは、これが水と酸素に分かれてるから。手は全部埋まってるのに、わりと不安定",
+   heavy:[["O",38,56],["O",62,44]], bonds:[[0,1,1]],
+   opt3:[[-0.72,0,0],[0.72,0,0],[-0.8,0.95,0.0],[0.8,0.35,0.88]], view3:[0.45,0.5]},
+  {name:"エタン", hint:"C−CにHを6つ",
+   fact:"天然ガスに少し混ざってる。炭素同士が単結合だから、水素を6個も抱えられる。次のエチレン、その次のアセチレンと比べると、水素がだんだん減っていくのが分かる",
+   heavy:[["C",36,50],["C",64,50]], bonds:[[0,1,1]],
+   /* staggered: the two CH3 groups are turned 60 degrees apart */
+   opt3:[[-0.77,0,0],[0.77,0,0],[-1.13,-0.0,-1.03],[-1.13,0.89,0.51],[-1.13,-0.89,0.51],[1.13,0.89,-0.51],
+          [1.13,-0.89,-0.51],[1.13,-0.0,1.03]], view3:[0.45,0.5]},
   {name:"エチレン", hint:"C=CにHを4つ",
    fact:"バナナやリンゴに「熟れていいよ」と合図を出す植物ホルモン。熟れたリンゴと一緒に袋に入れると、まわりも早く熟れる。二重結合を開いて長くつなぐと、ポリ袋のポリエチレンになる",
    heavy:[["C",36,50],["C",64,50]], bonds:[[0,1,2]],
@@ -772,10 +1045,32 @@ var LEVELS = [
    fact:"三重結合のまっすぐな分子。酸素と一緒に燃やすと約3000℃の炎になって、鉄を溶かして切ったりくっつけたりできる。小さいのに火力は本気",
    heavy:[["C",38,50],["C",62,50]], bonds:[[0,1,3]],
    opt3:[[-0.60,0,0],[0.60,0,0],[-1.66,0,0],[1.66,0,0]], view3:[0.30,0.40]},
-  {name:"過酸化水素", hint:"H−O−O−H",
-   fact:"水に酸素をもう1個くっつけた分子。オキシドールを傷口に付けると泡が出るのは、これが水と酸素に分かれてるから。手は全部埋まってるのに、わりと不安定",
-   heavy:[["O",38,56],["O",62,44]], bonds:[[0,1,1]],
-   opt3:[[-0.72,0,0],[0.72,0,0],[-0.8,0.95,0.0],[0.8,0.35,0.88]], view3:[0.45,0.5]},
+  {name:"プロパン", hint:"Cを3つつなぐ",
+   fact:"LPガスの成分。炭素3個の鎖はジグザグに折れてる。圧力をかけると液体になるから、ボンベにぎゅっと詰めて運べる",
+   heavy:[["C",22,62],["C",50,42],["C",78,62]], bonds:[[0,1,1],[1,2,1]],
+   opt3:[[-1.28,-0.5,0],[0,0.36,0],[1.28,-0.5,0],[-1.58,-0.7,-1.03],[-2.08,0.04,0.51],[-1.09,-1.44,0.51],[0.0,1.01,0.87],[0.0,1.01,-0.87],[1.58,-0.7,-1.03],[1.09,-1.44,0.51],[2.08,0.04,0.51]], view3:[0.46,-0.42]},
+  {name:"ブタン", hint:"Cを4つ、ジグザグに",
+   fact:"ライターやカセットコンロの燃料。圧力をかけると液体になるから、小さな缶にぎゅっと詰められる。次のイソブタンとは同じ材料で、つながり方だけが違う",
+   heavy:[["C",14,62],["C",38,40],["C",62,62],["C",86,40]],
+   bonds:[[0,1,1],[1,2,1],[2,3,1]],
+   /* anti form: the carbon chain zigzags in one plane */
+   opt3:[[-1.89,-0.44,0.0],[-0.63,0.44,0.0],[0.63,-0.44,0.0],[1.89,0.44,0.0],[-1.59,-1.49,0.0],[-2.48,-0.23,-0.89],
+          [-2.48,-0.23,0.89],[-0.63,1.07,0.89],[-0.63,1.07,-0.89],[0.63,-1.07,-0.89],[0.63,-1.07,0.89],[1.89,1.07,-0.89],
+          [2.78,-0.18,-0.0],[1.89,1.07,0.89]], view3:[0.48,-0.42]},
+  {name:"イソブタン", hint:"真ん中のCにCを3つ",
+   fact:"ブタンと同じ材料なのに、枝分かれすると別物。沸点はブタンより少し低くなる。枝分かれした炭化水素は、ガソリンの質を上げる原料にもなる",
+   heavy:[["C",50,52],["C",50,24],["C",25,68],["C",75,68]],
+   bonds:[[0,1,1],[0,2,1],[0,3,1]],
+   opt3:[[0,0,0],[0.89,0.89,0.89],[0.89,-0.89,-0.89],[-0.89,0.89,-0.89],[-0.63,-0.63,0.63],[0.46,1.89,0.95],
+          [1.89,0.95,0.46],[0.95,0.46,1.89],[1.74,-0.31,-1.24],[0.31,-1.24,-1.74],[1.24,-1.74,-0.31],[-1.74,0.31,-1.24],
+          [-0.31,1.24,-1.74],[-1.24,1.74,-0.31]], view3:[0.5,0.45]},
+  {name:"シクロヘキサン", hint:"C6個の輪、全部単結合",
+   fact:"炭素6個の輪でも、単結合だけだと平面にならず、椅子みたいに折れる。溶剤やナイロンの原料に使われる。椅子は裏返すこともできる",
+   heavy:[["C",50,20],["C",76,35],["C",76,65],["C",50,80],["C",24,65],["C",24,35]],
+   bonds:[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1]],
+   /* chair form: alternate carbons sit above and below the middle,
+      each with one axial and one equatorial hydrogen */
+   opt3:[[0,1.45,0.26],[1.26,0.73,-0.26],[1.26,-0.73,0.26],[0,-1.45,-0.26],[-1.26,-0.73,0.26],[-1.26,0.73,-0.26],[0,1.45,1.35],[0,2.48,-0.11],[2.15,1.24,0.11],[1.26,0.73,-1.35],[1.26,-0.73,1.35],[2.15,-1.24,-0.11],[0,-2.48,0.11],[0,-1.45,-1.35],[-1.26,-0.73,1.35],[-2.15,-1.24,-0.11],[-2.15,1.24,0.11],[-1.26,0.73,-1.35]], view3:[0.58,-0.38]},
   {name:"メタノール", hint:"C−O−H",
    fact:"炭素が1個だけのアルコールで、燃料や化学原料に使われる。でも飲むと体の中で毒に変わって、目が見えなくなることもある。お酒のエタノールとは別人",
    heavy:[["C",36,56],["O",64,44]], bonds:[[0,1,1]],
@@ -784,41 +1079,198 @@ var LEVELS = [
    fact:"お酒のアルコール。酵母が糖を食べて作る。OHがあるから水によく溶けて、消毒にも使われる。飲みすぎると翌日に効く",
    heavy:[["C",24,62],["C",50,40],["O",76,62]], bonds:[[0,1,1],[1,2,1]],
    opt3:[[-1.20,0.35,0],[0.15,-0.35,0],[1.20,0.60,0.30],[-1.52,0.52,1.03],[-1.93,-0.28,-0.51],[-1.12,1.31,-0.51],[0.33,-0.78,-0.98],[0.15,-1.13,0.75],[1.92,0.07,0.65]], view3:[0.42,-0.50]},
+  {name:"ジメチルエーテル", hint:"Oを真ん中に、C−O−C",
+   fact:"エタノールと同じ材料なのに、つながり方が違うと別物。OHがないから沸点は約−25℃で、常温では気体。スプレー缶の噴射剤や冷媒に使われる。お酒にはならない",
+   heavy:[["C",20,64],["O",50,44],["C",80,64]], bonds:[[0,1,1],[1,2,1]],
+   opt3:[[-1.17,-0.34,0],[0,0.45,0],[1.17,-0.34,0],[-2.04,0.30,0],[-1.18,-0.97,0.89],[-1.18,-0.97,-0.89],[2.04,0.30,0],[1.18,-0.97,-0.89],[1.18,-0.97,0.89]], view3:[0.42,-0.50]},
   {name:"ホルムアルデヒド", hint:"C=OにHを2つ",
    fact:"水に溶かしたものがホルマリンで、標本を長く保存できる。接着剤や樹脂の原料にもなるけど、空気中に出てくると目や喉を刺激する。シックハウスの原因のひとつ",
    heavy:[["C",50,58],["O",50,30]], bonds:[[0,1,2]],
    opt3:[[0,0,0],[0,1.21,0],[0.95,-0.58,0],[-0.95,-0.58,0]], view3:[0.4,0.36]},
-  {name:"プロパン", hint:"Cを3つつなぐ",
-   fact:"LPガスの成分。炭素3個の鎖はジグザグに折れてる。圧力をかけると液体になるから、ボンベにぎゅっと詰めて運べる",
-   heavy:[["C",22,62],["C",50,42],["C",78,62]], bonds:[[0,1,1],[1,2,1]],
-   opt3:[[-1.28,-0.5,0],[0,0.36,0],[1.28,-0.5,0],[-1.58,-0.7,-1.03],[-2.08,0.04,0.51],[-1.09,-1.44,0.51],[0.0,1.01,0.87],[0.0,1.01,-0.87],[1.58,-0.7,-1.03],[1.09,-1.44,0.51],[2.08,0.04,0.51]], view3:[0.46,-0.42]},
+  {name:"アセトアルデヒド", hint:"C(=O)にHが1つ",
+   fact:"お酒のエタノールが体の中で分解される途中に出てくる。二日酔いの頭痛や、顔が赤くなる原因のひとつ。さらに酸化されると酢酸になる",
+   heavy:[["C",26,62],["C",52,44],["O",52,18]], bonds:[[0,1,1],[1,2,2]],
+   /* flat heavy skeleton; one methyl hydrogen eclipses the C=O */
+   opt3:[[-1.5,0,0],[0,0,0],[0.68,1.0,0.0],[-1.86,1.03,0.0],[-1.86,-0.51,0.89],[-1.86,-0.51,-0.89],
+          [0.49,-1.0,0.0]], view3:[0.45,0.36]},
   {name:"酢酸", hint:"C(=O)−OH",
    fact:"お酢の酸っぱさの正体。市販の食酢にはだいたい4〜5%入ってる。お酒のエタノールが酸化してもできるので、ワインを置きっぱなしにするとお酢に近づく",
    heavy:[["C",20,64],["C",46,44],["O",70,24],["O",72,64]], bonds:[[0,1,1],[1,2,2],[1,3,1]],
    opt3:[[-1.35,0,0],[0.15,0,0],[0.75,1.05,0],[0.85,-1.15,0],[-1.71,1.03,0],[-1.71,-0.51,0.89],[-1.71,-0.51,-0.89],[1.72,-0.92,0.25]], view3:[0.48,-0.36]},
+  {name:"ギ酸メチル", hint:"C(=O)−O−C、OHなし",
+   fact:"酢酸と同じ材料なのに、つながり方が違うと別物。酸っぱくないし、OHもない。果物みたいな香りがして、沸点は約32℃。手につくとすぐ乾くくらい揮発しやすい",
+   heavy:[["C",40,62],["O",18,40],["O",64,50],["C",86,68]], bonds:[[0,1,2],[0,2,1],[2,3,1]],
+   opt3:[[-0.35,-0.35,0],[-0.89,0.72,0],[0.98,-0.54,0],[1.76,0.67,0],[-0.88,-1.31,0],[2.82,0.42,0],[1.53,1.26,0.89],[1.53,1.26,-0.89]], view3:[0.48,-0.36]},
+  {name:"酢酸エチル", hint:"C(=O)−O−C−C",
+   fact:"酢酸とエタノールがくっついて水が取れた形。果物みたいな甘い香りがして、接着剤やマニキュアの溶剤に使われる。エステルは香りの分子の代表格",
+   heavy:[["C",14,68],["C",36,50],["O",30,24],["O",58,62],["C",78,44],["C",94,64]],
+   bonds:[[0,1,1],[1,2,2],[1,3,1],[3,4,1],[4,5,1]],
+   /* the ester group is flat (Z form); the ethyl tail runs anti */
+   opt3:[[-1.5,0,0],[0,0,0],[0.67,0.99,0.0],[0.48,-1.25,0.0],[1.92,-1.38,0.0],[2.3,-2.84,0.0],
+          [-1.86,-0.0,-1.03],[-1.86,0.89,0.51],[-1.86,-0.89,0.51],[2.33,-0.9,0.89],[2.33,-0.9,-0.89],[3.39,-2.93,0.0],
+          [1.9,-3.32,-0.89],[1.9,-3.32,0.89]], view3:[0.5,-0.36]},
+  {name:"2-プロパノール", hint:"真ん中CにOH",
+   fact:"消毒や掃除に使うアルコール。油汚れをよく落として、すぐ乾く。酸化されると、次のアセトンになる",
+   heavy:[["C",22,64],["C",50,44],["C",78,64],["O",50,18]],
+   bonds:[[0,1,1],[1,2,1],[1,3,1]],
+   opt3:[[0.88,0.88,0.88],[0,0,0],[0.88,-0.88,-0.88],[-0.83,0.83,-0.83],[0.4,1.85,1.01],[1.85,1.01,0.4],
+          [1.01,0.4,1.85],[-0.63,-0.63,0.63],[1.01,-0.4,-1.85],[0.4,-1.85,-1.01],[1.85,-1.01,-0.4],[-1.37,0.25,-1.37]], view3:[0.48,-0.44]},
   {name:"アセトン", hint:"真ん中がC=O",
    fact:"除光液の成分で、マニキュアをよく溶かす。揮発しやすいから、付けたそばから乾いていく。実は体の中でも少し作られてる",
    heavy:[["C",20,64],["C",50,46],["C",80,64],["O",50,20]], bonds:[[0,1,1],[1,2,1],[1,3,2]],
    opt3:[[-1.36,-0.41,0],[0,0.25,0],[1.36,-0.41,0],[0,1.46,0],[-1.68,-0.57,-1.03],[-2.07,0.23,0.51],[-1.29,-1.37,0.51],[1.68,-0.57,-1.03],[1.29,-1.37,0.51],[2.07,0.23,0.51]], view3:[0.48,0.38]},
+  {name:"グリセリン", hint:"C3つ全部にOH",
+   fact:"油を分解すると出てくる。OHが3つあるから水と仲が良くて、化粧品の保湿剤に使われる。甘みもある。ニトロ化するとダイナマイトの原料にもなる、顔の広い分子",
+   heavy:[["C",22,62],["O",10,40],["C",50,46],["O",50,20],["C",78,62],["O",90,40]],
+   bonds:[[0,1,1],[0,2,1],[2,3,1],[2,4,1],[4,5,1]],
+   opt3:[[-1.26,-0.89,0],[-1.00,-2.07,-0.76],[0,0,0],[0,0.83,1.17],[1.26,-0.89,0],[1.71,-1.08,1.34],[-2.09,-0.34,-0.44],[-1.51,-1.16,1.02],[-1.73,-2.18,-1.38],[0,0.63,-0.89],[0.36,1.68,0.93],[2.04,-0.41,-0.58],[1.02,-1.86,-0.44],[2.59,-0.71,1.42]], view3:[0.52,-0.44]},
+  {name:"乳酸", hint:"真ん中CにOH、端にCOOH",
+   fact:"筋肉でできる乳酸は左手型（L体）だけ。鏡に映した右手型（D体）は、材料もつながり方も同じなのに重ね合わせられない。右手と左手みたいなもので、体はその違いをちゃんと見分けている",
+   heavy:[["C",46,52],["C",22,68],["C",70,68],["O",88,50],["O",70,90],["O",46,26]],
+   bonds:[[0,1,1],[0,2,1],[2,3,2],[2,4,1],[0,5,1]],
+   /* L-lactic acid, the (S) enantiomer: OH, COOH, CH3 and H around the
+      central carbon in that handedness, not its mirror image */
+   opt3:[[0,0,0],[-0.89,0.89,-0.89],[0.88,-0.88,-0.88],[2.09,-0.83,-0.83],[0.15,-1.69,-1.69],[0.83,0.83,0.83],[-0.63,-0.63,0.63],[-1.54,0.26,-1.50],[-0.26,1.50,-1.54],[-1.50,1.54,-0.26],[0.76,-2.22,-2.22],[1.74,0.62,0.62]], view3:[0.52,-0.42]},
   {name:"ベンゼン", hint:"C6個の輪、二重は1つおき",
    fact:"描くときは二重結合を交互に書くけど、本当は6つの結合が全部同じで、平面の正六角形。輪が安定してるから薬やプラスチックの原料になる。でも体には毒で、発がん性もある",
    heavy:[["C",50,20],["C",76,35],["C",76,65],["C",50,80],["C",24,65],["C",24,35]],
    bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1]], ring3:[0,1,2,3,4,5],
    opt3:[[0,1.40,0],[1.21,0.70,0],[1.21,-0.70,0],[0,-1.40,0],[-1.21,-0.70,0],[-1.21,0.70,0],[0,2.48,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0]], view3:[0.68,0.30]},
-  {name:"フェノール", hint:"環にOH",
-   fact:"ベンゼン環にOHが付いた形。昔は消毒薬の元祖として手術に使われた。今は樹脂や薬の原料。OHが付いただけで、ベンゼンとはだいぶ性格が変わる",
-   heavy:[["C",50,30],["C",74,44],["C",74,72],["C",50,86],["C",26,72],["C",26,44],["O",50,12]], bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1]], ring3:[0,1,2,3,4,5],
-   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],[0,2.76,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[0.91,3.07,0]], view3:[0.55,-0.34]},
   {name:"トルエン", hint:"環にC",
    fact:"ベンゼン環にメチル基が1個付いた形。塗料のシンナーに使われて、油性のものをよく溶かす。揮発しやすくて毒性もあるから、換気が大事",
    heavy:[["C",50,30],["C",74,44],["C",74,72],["C",50,86],["C",26,72],["C",26,44],["C",50,12]], bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1]], ring3:[0,1,2,3,4,5],
    opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],[0,2.91,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[-0.0,3.27,-1.03],[0.89,3.27,0.51],[-0.89,3.27,0.51]], view3:[0.52,0.4]},
+  {name:"o-キシレン", hint:"環にCを隣同士",
+   fact:"m・p-キシレンと同じ材料で、メチル基が隣同士なのがo。付く位置だけで別物になる。無水フタル酸の原料で、プラスチックを柔らかくする可塑剤につながる",
+   heavy:[["C",48,26],["C",70,39],["C",70,65],["C",48,78],["C",26,65],["C",26,39],["C",48,10],["C",86,31]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[1,7,1]], ring3:[0,1,2,3,4,5],
+   opt3:[[0,1.40,0],[1.21,0.70,0],[1.21,-0.70,0],[0,-1.40,0],[-1.21,-0.70,0],[-1.21,0.70,0],[0,2.91,0],[2.52,1.45,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[0.35,3.27,-0.97],[0.66,3.27,0.79],[-1.01,3.27,0.18],[2.66,1.94,0.97],[2.50,2.21,-0.79],[3.34,0.76,-0.18]], view3:[0.52,0.40]},
+  {name:"m-キシレン", hint:"環にCを1つ空けて",
+   fact:"o・p-キシレンと同じ材料で、メチル基が1個空けて付くのがm。イソフタル酸の原料で、樹脂や塗料に使われる。並びが変わると、行き先も変わる",
+   heavy:[["C",48,26],["C",70,39],["C",70,65],["C",48,78],["C",26,65],["C",26,39],["C",48,10],["C",86,73]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[2,7,1]], ring3:[0,1,2,3,4,5],
+   opt3:[[0,1.40,0],[1.21,0.70,0],[1.21,-0.70,0],[0,-1.40,0],[-1.21,-0.70,0],[-1.21,0.70,0],[0,2.91,0],[2.52,-1.45,0],[2.15,1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[0.35,3.27,-0.97],[0.66,3.27,0.79],[-1.01,3.27,0.18],[3.01,-1.33,0.97],[3.17,-1.06,-0.79],[2.33,-2.51,-0.18]], view3:[0.52,-0.34]},
+  {name:"p-キシレン", hint:"環にCを向かい合わせ",
+   fact:"o・m-キシレンと同じ材料で、メチル基が向かい合うのがp。テレフタル酸を経てペットボトルのポリエステルになる。3つの中では一番対称で、約13℃で凍る",
+   heavy:[["C",48,26],["C",70,39],["C",70,65],["C",48,78],["C",26,65],["C",26,39],["C",48,10],["C",48,94]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[3,7,1]], ring3:[0,1,2,3,4,5],
+   opt3:[[0,1.40,0],[1.21,0.70,0],[1.21,-0.70,0],[0,-1.40,0],[-1.21,-0.70,0],[-1.21,0.70,0],[0,2.91,0],[0,-2.91,0],[2.15,1.24,0],[2.15,-1.24,0],[-2.15,-1.24,0],[-2.15,1.24,0],[0,3.27,-1.03],[0.89,3.27,0.51],[-0.89,3.27,0.51],[0,-3.27,1.03],[0.89,-3.27,-0.51],[-0.89,-3.27,-0.51]], view3:[0.55,0.30]},
+  {name:"フェノール", hint:"環にOH",
+   fact:"ベンゼン環にOHが付いた形。昔は消毒薬の元祖として手術に使われた。今は樹脂や薬の原料。OHが付いただけで、ベンゼンとはだいぶ性格が変わる",
+   heavy:[["C",50,30],["C",74,44],["C",74,72],["C",50,86],["C",26,72],["C",26,44],["O",50,12]], bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1]], ring3:[0,1,2,3,4,5],
+   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],[0,2.76,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[0.91,3.07,0]], view3:[0.55,-0.34]},
+  {name:"アニリン", hint:"環にN、NにHを2つ",
+   fact:"ベンゼン環にNH2が付いた形で、染料やゴム薬品、ウレタンの原料になる。ジアゾ化してフェノールとカップリングさせると、橙色のアゾ染料になる。工業では顔の広い分子だけど、毒性があるので扱いは慎重に",
+   heavy:[["C",50,30],["C",74,44],["C",74,72],["C",50,86],["C",26,72],["C",26,44],["N",50,12]], bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1]], ring3:[0,1,2,3,4,5],
+   /* the NH2 sits a little out of the ring plane, both H on the same
+      side: the amino group is pyramidal, not flat like the ring */
+   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],[0,2.80,0],[2.15,1.24,0],[2.15,-1.24,0],[0,-2.48,0],[-2.15,-1.24,0],[-2.15,1.24,0],[0.84,3.19,0.39],[-0.84,3.19,0.39]], view3:[0.55,0.36]},
+  {name:"安息香酸", hint:"環にCOOH",
+   fact:"食品や化粧品の防腐剤として使われる。トルエンを酸化しても作れる。もともとは安息香という樹脂から見つかったので、この名前",
+   heavy:[["C",50,38],["C",74,52],["C",74,80],["C",50,94],["C",26,80],["C",26,52],["C",50,16],["O",70,6],["O",30,6]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[6,8,1]], ring3:[0,1,2,3,4,5],
+   /* the COOH lies in the ring plane, OH hydrogen syn to the C=O */
+   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],
+          [0,2.88,0],[1.03,3.52,0.0],[-1.25,3.41,0.0],[2.14,1.24,0.0],[2.14,-1.24,0.0],[0.0,-2.48,0.0],
+          [-2.14,-1.24,0.0],[-2.14,1.24,0.0],[-1.17,4.37,0.0]], view3:[0.55,-0.34]},
+  {name:"サリチル酸", hint:"環にCOOHとOH、隣同士",
+   fact:"柳の樹皮の成分から見つかった。角質を柔らかくするので、ニキビ薬やピーリングに使われる。次のアセチルサリチル酸の原料でもある",
+   heavy:[["C",38,34],["C",60,47],["C",60,73],["C",38,86],["C",16,73],["C",16,47],["C",38,12],["O",58,4],["O",18,4],["O",84,36]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[6,7,2],[6,8,1],[1,9,1]], ring3:[0,1,2,3,4,5],
+   /* flat, with the phenol OH hydrogen reaching toward the carbonyl
+      oxygen: an intramolecular hydrogen bond */
+   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],
+          [0,2.88,0],[1.03,3.52,0.0],[-1.25,3.41,0.0],[2.39,1.38,0.0],[2.14,-1.24,0.0],[0.0,-2.48,0.0],
+          [-2.14,-1.24,0.0],[-2.14,1.24,0.0],[-1.17,4.37,0.0],[2.2,2.32,0.0]], view3:[0.55,0.34]},
+  {name:"アセチルサリチル酸", hint:"環にCOOHとエステル、隣同士",
+   fact:"解熱鎮痛薬アスピリンの成分。サリチル酸に酢酸の部品をくっつけて、胃への刺激を和らげた。100年以上使われ続けている薬",
+   heavy:[["C",32,40],["C",53,52],["C",53,76],["C",32,88],["C",11,76],["C",11,52],
+          ["C",32,18],["O",52,8],["O",12,8],["O",77,42],["C",88,20],["O",76,2],["C",102,32]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],
+          [0,6,1],[6,7,2],[6,8,1],[1,9,1],[9,10,1],[10,11,2],[10,12,1]], ring3:[0,1,2,3,4,5],
+   /* the COOH stays in the ring plane; the acetoxy group twists
+      out of it, roughly perpendicular */
+   opt3:[[0,1.4,0],[1.21,0.7,0],[1.21,-0.7,0],[0,-1.4,0],[-1.21,-0.7,0],[-1.21,0.7,0],
+          [0,2.88,0],[1.03,3.52,0.0],[-1.25,3.41,0.0],[2.42,1.4,0.0],[2.97,1.72,-1.2],[2.46,1.42,-2.24],
+          [4.26,2.47,-1.02],[2.14,-1.24,0.0],[0.0,-2.48,0.0],[-2.14,-1.24,0.0],[-2.14,1.24,0.0],[-1.17,4.37,0.0],
+          [4.07,3.54,-1.06],[4.96,2.19,-1.81],[4.69,2.21,-0.05]], view3:[0.58,-0.34]},
+  {name:"ナフタレン", hint:"ベンゼン環を2つくっつける",
+   fact:"ベンゼン環が2つくっついた形。衣類の防虫剤として使われてきて、固体なのに少しずつ気体になって匂いを出す。これを昇華という。コールタールから取れる",
+   heavy:[["C",31,28],["C",50,39],["C",50,61],["C",31,72],["C",11,61],["C",11,39],
+          ["C",69,28],["C",89,39],["C",89,61],["C",69,72]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],
+          [1,6,1],[6,7,2],[7,8,1],[8,9,2],[9,2,1]],
+   rings3:[[0,1,2,3,4,5],[1,6,7,8,9,2]],
+   /* the show swaps the double bonds around the outer ten-membered
+      perimeter; the shared edge in the middle stays single */
+   aromParity:{"0-1":0,"1-6":1,"6-7":0,"7-8":1,"8-9":0,"2-9":1,
+               "2-3":0,"3-4":1,"4-5":0,"0-5":1,"1-2":-1},
+   opt3:[[-1.21,1.40,0],[0,0.70,0],[0,-0.70,0],[-1.21,-1.40,0],[-2.42,-0.70,0],[-2.42,0.70,0],[1.21,1.40,0],[2.42,0.70,0],[2.42,-0.70,0],[1.21,-1.40,0],[-1.21,2.49,0],[-1.21,-2.49,0],[-3.36,-1.25,0],[-3.36,1.25,0],[1.21,2.49,0],[3.36,1.25,0],[3.36,-1.25,0],[1.21,-2.49,0]], view3:[0.62,0.30]},
+  {name:"尿素", hint:"C=OにNを2つ",
+   fact:"おしっこの成分で、肥料や保湿剤にも使われる。1828年に無機物から作られて、『生き物にしか有機物は作れない』という当時の常識を崩した分子",
+   heavy:[["C",50,46],["O",50,20],["N",26,64],["N",74,64]],
+   bonds:[[0,1,2],[0,2,1],[0,3,1]],
+   opt3:[[0,0,0],[0,1.26,0],[-1.18,-0.72,0],[1.18,-0.72,0],[-2.07,-0.24,0],[-1.16,-1.73,0],[1.16,-1.73,0],[2.07,-0.24,0]], view3:[0.46,0.36]},
+  {name:"リン酸", hint:"Pに=OとOH3つ",
+   fact:"コーラの酸味の元で、肥料にもなる。DNAの背骨や骨、エネルギーを運ぶATPにもリン酸の部分が入ってる。Pの手は5本で、このパズルでは一番多い",
+   heavy:[["P",50,54],["O",50,26],["O",20,70],["O",80,70],["O",50,88]],
+   bonds:[[0,1,2],[0,2,1],[0,3,1],[0,4,1]],
+   opt3:[[0,0,0],[0,1.48,0],[0,-0.52,1.48],[-1.28,-0.52,-0.74],[1.28,-0.52,-0.74],[0,0.24,2.06],[-1.79,0.24,-1.03],[1.79,0.24,-1.03]], view3:[0.50,-0.40]},
+  {name:"グリシン", hint:"NH2とCOOH、両方ある",
+   fact:"アミノ酸の中で一番小さい。タンパク質の材料で、ほんのり甘い。真ん中の炭素に水素が2個付いてるから、左右の区別がない唯一のアミノ酸",
+   heavy:[["C",40,60],["N",18,42],["C",66,42],["O",66,16],["O",88,58]],
+   bonds:[[0,1,1],[0,2,1],[2,3,2],[2,4,1]],
+   /* neutral form: pyramidal NH2, flat COOH with the OH hydrogen
+      syn to the C=O */
+   opt3:[[0,0,0],[-0.52,1.35,0.0],[1.52,0,0],[2.16,1.03,0.0],[2.05,-1.25,0.0],[-0.36,-0.52,-0.89],
+          [-0.36,-0.52,0.89],[-0.26,1.86,0.84],[-0.26,1.86,-0.84],[3.01,-1.17,0.0]], view3:[0.5,-0.4]},
   {name:"グルコース", hint:"輪にOH、端にもOH",
    fact:"ブドウ糖のこと。血液の中を流れて、脳や筋肉の燃料になる。椅子みたいに折れた輪で、β-D体ではOHが全部外向きに並ぶ。つながり方次第で、でんぷんにもセルロースにもなる",
    heavy:[["C",64,32],["C",80,48],["C",74,70],["C",52,78],["C",36,64],["O",42,42],["O",76,16],["O",96,44],["O",88,82],["O",48,94],["C",18,74],["O",6,58]], bonds:[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],[0,6,1],[1,7,1],[2,8,1],[3,9,1],[4,10,1],[10,11,1]],
    /* beta-D-glucopyranose, chair form, every OH equatorial: the z signs
       are what make it the D enantiomer rather than its mirror image */
    opt3:[[0.0,1.41,-0.25],[1.22,0.71,0.25],[1.22,-0.71,-0.25],[0.0,-1.41,0.25],[-1.22,-0.71,-0.25],[-1.22,0.71,0.25],[0.0,2.76,0.23],[2.39,1.38,-0.23],[2.39,-1.38,0.23],[0.0,-2.76,-0.23],[-2.48,-1.43,0.26],[-2.48,-1.43,-1.17],[0.0,1.41,-1.34],[1.22,0.71,1.34],[1.22,-0.71,-1.34],[0.0,-1.41,1.34],[-1.22,-0.71,-1.34],[0.0,3.37,-0.52],[2.91,1.68,0.52],[2.91,-1.68,-0.52],[0.0,-3.37,0.52],[-2.48,-0.41,0.63],[-1.59,-1.95,0.63],[-3.27,-1.89,-1.49]], view3:[0.55,-0.38]},
+  {name:"フルクトース", hint:"五員環にOH、両端にもOH",
+   fact:"グルコースと同じ材料なのに、つながり方が違うと別物。果物や蜂蜜に多くて、砂糖より甘く感じる。ショ糖の中では五員環の姿で、グルコースと手をつないでいる",
+   heavy:[["C",72,42],["C",64,70],["C",36,70],["C",28,42],["O",50,26],["O",92,28],["C",88,56],["O",88,78],["O",68,90],["O",30,90],["C",12,60],["O",6,40]],
+   bonds:[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,0,1],[0,5,1],[0,6,1],[6,7,1],[1,8,1],[2,9,1],[3,10,1],[10,11,1]],
+   /* beta-D-fructofuranose, puckered five-membered ring: the anomeric
+      OH (on C2), the C3 OH and the C5 CH2OH face up (+z), the C4 OH
+      faces down — the z signs are what make it D, not its mirror */
+   opt3:[[0.74,1.02,-0.10],[1.20,-0.39,0.16],[0,-1.26,-0.14],[-1.20,-0.39,0.12],[-0.74,1.02,-0.04],[1.23,1.69,1.07],[1.25,1.72,-1.33],[2.57,1.25,-1.64],[1.98,-0.64,1.33],[0,-2.09,-1.31],[-2.03,-0.66,1.35],[-1.99,-2.06,1.66],[1.80,-0.58,-0.73],[0,-1.89,0.75],[-1.80,-0.58,-0.77],[1.77,2.43,0.79],[1.28,2.80,-1.15],[0.59,1.52,-2.17],[3.12,2.01,-1.87],[2.86,-0.93,1.05],[0,-3.00,-1.03],[-3.06,-0.36,1.17],[-1.63,-0.09,2.19],[-2.87,-2.34,1.89]], view3:[0.55,-0.38]},
+  {name:"メントール", hint:"輪にOHとCの枝2つ",
+   fact:"ミントのスースーする正体。実際に冷えてるわけじゃなく、冷たさを感じるセンサーを刺激して脳をだましてる。湿布やのど飴、歯磨き粉に入ってる",
+   heavy:[["C",50,28],["C",74,42],["C",74,68],["C",50,82],["C",26,68],["C",26,42],
+          ["O",50,10],["C",92,32],["C",86,12],["C",98,52],["C",8,80]],
+   bonds:[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[4,5,1],[5,0,1],
+          [0,6,1],[1,7,1],[7,8,1],[7,9,1],[4,10,1]],
+   /* (-)-menthol, (1R,2S,5R), chair form with the OH, isopropyl and
+      methyl groups all equatorial: the z signs are that enantiomer */
+   opt3:[[0,1.45,-0.26],[1.26,0.73,0.26],[1.26,-0.73,-0.26],[0,-1.45,0.26],[-1.26,-0.73,-0.26],[-1.26,0.73,0.26],[0,2.80,0.22],[2.52,1.45,-0.26],[3.44,1.78,0.93],[2.10,2.76,-0.96],[-2.52,-1.45,0.26],[0,1.45,-1.35],[1.26,0.73,1.35],[1.26,-0.73,-1.35],[2.15,-1.24,0.11],[0,-1.45,1.35],[0,-2.48,-0.11],[-1.26,-0.73,-1.35],[-1.26,0.73,1.35],[-2.15,1.24,-0.11],[-0.80,2.93,0.74],[3.04,0.81,-0.96],[3.71,2.83,0.90],[4.34,1.17,0.87],[2.92,1.57,1.87],[1.21,2.58,-1.56],[2.92,3.10,-1.60],[1.89,3.52,-0.21],[-2.50,-2.49,-0.09],[-3.40,-0.95,-0.13],[-2.53,-1.43,1.34]], view3:[0.56,-0.40]},
+  {name:"p-ヒドロキシアゾベンゼン", hint:"環2つをN=Nで、端にOH",
+   fact:"アニリンをジアゾ化してフェノールとカップリングさせるとできる、橙色のアゾ染料。高校化学で習うアゾカップリングの生成物そのもの。ベンゼン環2つとN=Nがつながって光を吸う範囲が広がったから、色が見える",
+   heavy:[["C",21,0],["C",10.5,-18.2],["C",-10.5,-18.2],["C",-21,0],["C",-10.5,18.2],["C",10.5,18.2],
+          ["N",38,0],["N",55,0],
+          ["C",72,0],["C",82.5,-18.2],["C",103.5,-18.2],["C",114,0],["C",103.5,18.2],["C",82.5,18.2],
+          ["O",131,0]],
+   bonds:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],
+          [0,6,1],[6,7,2],[7,8,1],
+          [8,9,2],[9,10,1],[10,11,2],[11,12,1],[12,13,2],[13,8,1],
+          [11,14,1]],
+   rings3:[[0,1,2,3,4,5],[8,9,10,11,12,13]],
+   /* two separate rings, so the show needs each ring's alternating
+      pattern named: pattern 0 is the drawing above, in both rings */
+   aromParity:{"0-1":0,"1-2":1,"2-3":0,"3-4":1,"4-5":0,"0-5":1,
+               "8-9":0,"9-10":1,"10-11":0,"11-12":1,"12-13":0,"8-13":1},
+   /* trans (E) form, all in one plane: the two rings step past each
+      other across the N=N, OH at the far end of the second ring */
+   opt3:[[-1.76,-0.25,0],[-2.23,1.07,0],[-3.60,1.32,0],[-4.51,0.26,0],[-4.05,-1.06,0],[-2.67,-1.32,0],
+         [-0.35,-0.52,0],[0.35,0.52,0],
+         [1.76,0.25,0],[2.23,-1.07,0],[3.60,-1.32,0],[4.51,-0.26,0],[4.05,1.06,0],[2.67,1.32,0],
+         [5.85,-0.50,0],
+         [-1.53,1.89,0],[-3.96,2.34,0],[-5.58,0.45,0],[-4.75,-1.89,0],[-2.31,-2.34,0],
+         [1.53,-1.89,0],[3.96,-2.34,0],[4.75,1.89,0],[2.31,2.34,0],
+         [6.32,0.33,0]], view3:[0.55,-0.30]},
   {name:"カフェイン", hint:"六角形＋五角形の輪",
    fact:"コーヒーやお茶の覚醒成分。眠気を伝える物質の邪魔をして、目を覚まさせる。くっついた2つの輪はほぼ平面。飲みすぎると夜に眠れなくなる",
    heavy:[["C",10,80],["N",26,68],["C",36,84],["N",56,86],["C",50,64],["C",30,48],
@@ -827,7 +1279,6 @@ var LEVELS = [
    bonds:[[0,1,1],[1,2,1],[1,5,1],[2,3,2],[3,4,1],[4,5,2],[4,12,1],[5,6,1],
           [6,7,2],[6,8,1],[8,9,1],[8,10,1],[10,11,2],[10,12,1],[12,13,1]],
    opt3:[[-2.95,1.55,0],[-1.75,0.85,0],[-1.55,2.15,0],[-0.25,2.45,0],[0.20,1.25,0],[-0.55,0.15,0],[-0.15,-1.15,0],[-0.75,-2.15,0],[1.20,-1.35,0],[1.45,-2.75,0],[2.05,-0.25,0],[3.20,-0.65,0],[1.55,1.05,0],[2.65,1.95,0],[-3.55,2.35,0],[-3.65,0.95,0.85],[-3.15,0.75,-0.90],[-2.15,2.95,0],[0.60,-3.30,0],[1.85,-3.55,0.85],[2.15,-2.95,-0.85],[3.65,1.55,0],[3.05,2.85,0.85],[2.75,2.65,-0.90]], view3:[0.58,-0.28]}
-
 ];
 
 /* expand a level into full graph (with H nodes) */
@@ -858,13 +1309,211 @@ LEVELS.forEach(function(lv){
   else if(total<=9){ lv.bondLen=88; lv.rScale=0.88; lv.initZoom=1; }
   else if(total<=12){ lv.bondLen=82; lv.rScale=0.76; lv.initZoom=0.95; }
   else if(total<=15){ lv.bondLen=80; lv.rScale=0.68; lv.initZoom=0.90; }
-  else { lv.bondLen=76; lv.rScale=0.60; lv.initZoom=0.82; }
+  else if(total<=26){ lv.bondLen=76; lv.rScale=0.60; lv.initZoom=0.82; }
+  else { lv.bondLen=72; lv.rScale=0.54; lv.initZoom=0.78; } /* menthol, 31 atoms */
 });
+
+/* six chapters over the 50 stages; the ranges come from the counts,
+   so the stage order above is the single source of truth. Every
+   chapter is open from the start: a class that just learned aromatic
+   compounds can jump straight to chapter 5. */
+var CHAPTERS = [
+  {title:"原子の手をつなごう", sub:"原子価・単結合", count:8, ach:"ch1",
+   note:"原子ごとに手の本数が違う。H・Cl・Fは1本、O・Sは2本、Nは3本、Cは4本。水と硫化水素、メタンとクロロホルムみたいに、似た形の組もあった"},
+  {title:"結合の可能性", sub:"二重結合・三重結合・炭素鎖", count:7, ach:"ch2",
+   note:"手が余ったら、二重・三重に重ねてつなげる。エタン→エチレン→アセチレンでは、炭素同士の結合が増えるほど水素が減っていった"},
+  {title:"炭素がつくる多様な世界", sub:"炭素骨格・構造異性体・環状構造", count:4, ach:"ch3",
+   note:"炭素同士がつながると、鎖・枝分かれ・輪ができる。ブタンとイソブタンは同じ材料で形だけ違う、構造異性体"},
+  {title:"分子の個性を生み出すもの", sub:"官能基・酸化・エステル", count:12, ach:"ch4",
+   note:"OHやC=O、COOHみたいな部品（官能基）が分子の性格を決める。エタノール→アセトアルデヒド→酢酸は酸化の階段で、酢酸とエタノールからは酢酸エチルができた"},
+  {title:"魅惑のベンゼン環", sub:"芳香族化合物・置換基・位置異性体", count:11, ach:"ch5",
+   note:"ベンゼン環は安定した土台で、付ける部品で性格が変わる。フェノール→サリチル酸→アセチルサリチル酸（アスピリン）と、薬の世界につながっていった"},
+  {title:"暮らしを彩る分子たち", sub:"生命・食品・染料・身近な化学", count:8, ach:"ch6",
+   note:"ここまでの部品の総動員。グルコースとフルクトースは同じ材料で違う形、カフェインは輪2つに窒素4個のラスボスだった"}
+];
+var chapterStart = [];
+(function(){ var s=0; CHAPTERS.forEach(function(ch){ chapterStart.push(s); s+=ch.count; }); })();
+function chapterOf(idx){
+  for(var i=CHAPTERS.length-1;i>=0;i--) if(idx>=chapterStart[i]) return i;
+  return 0;
+}
+function chapterClearedCount(ci){
+  var n=0;
+  for(var i=chapterStart[ci];i<chapterStart[ci]+CHAPTERS[ci].count;i++)
+    if(cleared[i]) n++;
+  return n;
+}
+function chapterDone(ci){ return chapterClearedCount(ci)===CHAPTERS[ci].count; }
 
 /* ================= state ================= */
 var levelIdx = 0, atoms = [], bonds = [], nextId = 1;
 var selected = null;              /* {type:'atom'|'bond', id} */
 var cleared = {};                 /* levelIdx -> true (the dex; saved on this device) */
+/* achievements: how you played, next to the dex's what you made.
+   Locked ones stay hidden (???); no points, no levels. */
+var ACHIEVEMENTS = [
+  {id:"first-drop", name:"はじまりの一滴", desc:"水分子を完成させる"},
+  {id:"hexagon", name:"六角形の秘密", desc:"ベンゼンを完成させる"},
+  {id:"isomer", name:"同じ材料、違う世界", desc:"初めて構造異性体を完成させる"},
+  {id:"discovery", name:"偶然の発見", desc:"お題とは異なる実在分子を作る"},
+  {id:"architect", name:"分子建築家", desc:"10個以上の原子からなる分子を完成させる"},
+  {id:"master-architect", name:"匠の分子建築", desc:"20個以上の原子からなる分子を完成させる"},
+  {id:"lookup", name:"調べるのも化学", desc:"ヒントを見てから分子を完成させる"},
+  {id:"caffeine", name:"眠れない夜", desc:"カフェインを完成させる"},
+  {id:"collector", name:"分子コレクター", desc:"図鑑をコンプリートする"},
+  {id:"ch1", name:"原子と仲良し", desc:"Chapter 1をクリアする"},
+  {id:"ch2", name:"結合マスター", desc:"Chapter 2をクリアする"},
+  {id:"ch3", name:"炭素の建築家", desc:"Chapter 3をクリアする"},
+  {id:"ch4", name:"官能基マスター", desc:"Chapter 4をクリアする"},
+  {id:"ch5", name:"芳香族マスター", desc:"Chapter 5をクリアする"},
+  {id:"ch6", name:"分子マスター", desc:"Chapter 6をクリアする"}
+];
+/* one small picture per achievement, drawn as SVG (48x48) in the
+   game's atom colours. Locked rows show only a faint silhouette
+   (CSS), so the shape hints without giving the name away. */
+var ACH_ICONS = {
+  "first-drop":
+    '<path d="M24 4.5C24 4.5 9.5 21.5 9.5 30.5a14.5 14.5 0 0 0 29 0C38.5 21.5 24 4.5 24 4.5Z" fill="#2f9be8"/>' +
+    '<ellipse cx="17.5" cy="31" rx="3.2" ry="5.6" fill="#fff" opacity=".55" transform="rotate(18 17.5 31)"/>' +
+    '<circle cx="29.5" cy="35.5" r="2.2" fill="#fff" opacity=".5"/>' +
+    '<circle cx="25" cy="40" r="1.4" fill="#fff" opacity=".45"/>' +
+    '<circle cx="40.5" cy="10" r="1.9" fill="#ffd34d"/>',
+  "hexagon":
+    '<polygon points="24,7 38.7,15.5 38.7,32.5 24,41 9.3,32.5 9.3,15.5" fill="rgba(255,176,46,.14)" stroke="#ffd34d" stroke-width="3.4" stroke-linejoin="round"/>' +
+    '<circle cx="24" cy="24" r="8" fill="none" stroke="#2ec4ae" stroke-width="3"/>' +
+    '<g fill="#fff"><circle cx="24" cy="7" r="2.6"/><circle cx="38.7" cy="15.5" r="2.6"/><circle cx="38.7" cy="32.5" r="2.6"/><circle cx="24" cy="41" r="2.6"/><circle cx="9.3" cy="32.5" r="2.6"/><circle cx="9.3" cy="15.5" r="2.6"/></g>',
+  "isomer":
+    '<polyline points="8,15 18,8 28,15 38,8" fill="none" stroke="#2ec4ae" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M24 33 12 27M24 33l12-6M24 33v10" fill="none" stroke="#ffb02e" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<g fill="#39434b" stroke="#e8f2f0" stroke-width="1.6">' +
+    '<circle cx="8" cy="15" r="3.6"/><circle cx="18" cy="8" r="3.6"/><circle cx="28" cy="15" r="3.6"/><circle cx="38" cy="8" r="3.6"/>' +
+    '<circle cx="24" cy="33" r="3.6"/><circle cx="12" cy="27" r="3.6"/><circle cx="36" cy="27" r="3.6"/><circle cx="24" cy="43" r="3.6"/></g>',
+  "discovery":
+    '<circle cx="21" cy="21" r="13" fill="rgba(46,196,174,.16)" stroke="#ffb02e" stroke-width="4"/>' +
+    '<line x1="30.5" y1="30.5" x2="41" y2="41" stroke="#ffb02e" stroke-width="5.5" stroke-linecap="round"/>' +
+    '<path d="M21 12.5 23.2 18.8 29.5 21 23.2 23.2 21 29.5 18.8 23.2 12.5 21 18.8 18.8Z" fill="#ffd34d"/>' +
+    '<circle cx="39" cy="8.5" r="2" fill="#2ec4ae"/><circle cx="44" cy="15.5" r="1.5" fill="#ffd34d"/>',
+  "architect":
+    '<g stroke="#cfdde2" stroke-width="3.2" stroke-linecap="round">' +
+    '<path d="M24 25 9 13M24 25l15-13M24 25 11 38M24 25l14 12M24 25V8M24 25h18"/></g>' +
+    '<g stroke="rgba(255,255,255,.4)" stroke-width="1.2">' +
+    '<circle cx="24" cy="25" r="7.5" fill="#39434b"/>' +
+    '<circle cx="9" cy="13" r="5.5" fill="#e5483c"/>' +
+    '<circle cx="39" cy="12" r="5.5" fill="#4a90e2"/>' +
+    '<circle cx="11" cy="38" r="5" fill="#39434b"/>' +
+    '<circle cx="38" cy="37" r="4.6" fill="#e5483c"/>' +
+    '<circle cx="24" cy="8" r="3.6" fill="#f4f8f7"/>' +
+    '<circle cx="42" cy="25" r="4.6" fill="#3ecf5e"/></g>',
+  "master-architect":
+    /* two rings linked with side chains: a visibly bigger build
+       than the single-centre molecule of 分子建築家 */
+    '<g stroke="#cfdde2" stroke-width="2.7" stroke-linecap="round">' +
+    '<path d="M8 16 5.5 7.5M40 16l2.5-8.5M18 32l2 8.5M30 32l-2 8.5M23 24h2"/></g>' +
+    '<polygon points="8,16 18,16 23,24 18,32 8,32 3,24" fill="rgba(255,176,46,.12)" stroke="#e8f2f0" stroke-width="2.9" stroke-linejoin="round"/>' +
+    '<polygon points="30,16 40,16 45,24 40,32 30,32 25,24" fill="rgba(46,196,174,.12)" stroke="#e8f2f0" stroke-width="2.9" stroke-linejoin="round"/>' +
+    '<circle cx="13" cy="24" r="4.6" fill="none" stroke="#ffd34d" stroke-width="2.4"/>' +
+    '<circle cx="35" cy="24" r="4.6" fill="none" stroke="#ffd34d" stroke-width="2.4"/>' +
+    '<g stroke="rgba(255,255,255,.45)" stroke-width="1.1">' +
+    '<g fill="#39434b"><circle cx="8" cy="16" r="3.1"/><circle cx="18" cy="16" r="3.1"/><circle cx="23" cy="24" r="3.1"/><circle cx="18" cy="32" r="3.1"/><circle cx="8" cy="32" r="3.1"/><circle cx="3" cy="24" r="3.1"/>' +
+    '<circle cx="30" cy="16" r="3.1"/><circle cx="40" cy="16" r="3.1"/><circle cx="45" cy="24" r="3.1"/><circle cx="40" cy="32" r="3.1"/><circle cx="30" cy="32" r="3.1"/><circle cx="25" cy="24" r="3.1"/></g>' +
+    '<circle cx="5.2" cy="6" r="3.7" fill="#e5483c"/>' +
+    '<circle cx="42.8" cy="6" r="3.7" fill="#4a90e2"/>' +
+    '<circle cx="20.4" cy="42" r="3.7" fill="#e5483c"/>' +
+    '<circle cx="27.6" cy="42" r="3.3" fill="#f4f8f7"/></g>' +
+    '<path d="M24 2.2l1.3 3.6 3.6 1.3-3.6 1.3L24 12l-1.3-3.6-3.6-1.3 3.6-1.3Z" fill="#ffd34d"/>',
+  "lookup":
+    '<polygon points="24,5 40.5,14.5 40.5,33.5 24,43 7.5,33.5 7.5,14.5" fill="rgba(255,176,46,.15)" stroke="#ffb02e" stroke-width="3.4" stroke-linejoin="round"/>' +
+    '<text x="24" y="25" text-anchor="middle" dominant-baseline="central" font-size="24" font-weight="900" fill="#ffd34d" font-family="Zen Maru Gothic,sans-serif">?</text>' +
+    '<circle cx="43.5" cy="6.5" r="1.8" fill="#ffd34d"/><circle cx="4.5" cy="40.5" r="1.6" fill="#2ec4ae"/>',
+  "caffeine":
+    '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" fill="#ffd34d" transform="translate(1 0) scale(1.35)"/>' +
+    '<circle cx="40" cy="8" r="1.9" fill="#fff"/><circle cx="44.5" cy="15" r="1.4" fill="#ffd34d"/>' +
+    '<path d="M27 26.5c-1.6-2.4 1.6-3.6 0-6M34.5 26.5c-1.6-2.4 1.6-3.6 0-6" fill="none" stroke="#b9d2cc" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<path d="M19 30h23l-2.5 10.6a3 3 0 0 1-3 2.4h-12a3 3 0 0 1-3-2.4Z" fill="#f4f8f7"/>' +
+    '<ellipse cx="30.5" cy="30" rx="11.5" ry="2.6" fill="#8a5a33"/>' +
+    '<path d="M42 32.5h1.6a4.8 4.8 0 0 1 0 9.6H41" fill="none" stroke="#f4f8f7" stroke-width="3"/>' +
+    '<line x1="16" y1="45.8" x2="45" y2="45.8" stroke="#2ec4ae" stroke-width="3" stroke-linecap="round"/>',
+  "collector":
+    '<rect x="6" y="6" width="36" height="36" rx="3" fill="rgba(255,255,255,.06)"/>' +
+    '<g>' +
+    '<rect x="11" y="10" width="5" height="14" rx="1" fill="#e5483c"/>' +
+    '<rect x="17" y="12" width="5" height="12" rx="1" fill="#2ec4ae"/>' +
+    '<rect x="23" y="10" width="5" height="14" rx="1" fill="#ffb02e"/>' +
+    '<rect x="30.5" y="11" width="5" height="13" rx="1" fill="#4a90e2" transform="rotate(13 33 24)"/>' +
+    '<circle cx="25.5" cy="15" r="1.7" fill="#fff"/>' +
+    '<rect x="11" y="27" width="5" height="14" rx="1" fill="#4a90e2"/>' +
+    '<rect x="17" y="27" width="5" height="14" rx="1" fill="#3ecf5e"/>' +
+    '<rect x="25" y="36.5" width="12" height="4.5" rx="1" fill="#e5483c"/>' +
+    '<rect x="26.5" y="31.5" width="10" height="4.5" rx="1" fill="#ffd34d"/></g>' +
+    '<g fill="#a9743f"><rect x="6" y="6" width="36" height="3.2" rx="1.6"/>' +
+    '<rect x="6" y="24" width="36" height="3.2"/>' +
+    '<rect x="6" y="41" width="36" height="3.4" rx="1.6"/>' +
+    '<rect x="6" y="6" width="3.2" height="38.4" rx="1.6"/>' +
+    '<rect x="38.8" y="6" width="3.2" height="38.4" rx="1.6"/></g>',
+  "ch1":
+    '<g fill="none" stroke="#2ec4ae" stroke-width="2.6">' +
+    '<ellipse cx="24" cy="24" rx="17" ry="7"/>' +
+    '<ellipse cx="24" cy="24" rx="17" ry="7" transform="rotate(60 24 24)"/>' +
+    '<ellipse cx="24" cy="24" rx="17" ry="7" transform="rotate(120 24 24)"/></g>' +
+    '<circle cx="24" cy="24" r="6.2" fill="#e5483c"/>' +
+    '<circle cx="21.8" cy="21.8" r="2.2" fill="#ffd34d"/>' +
+    '<g fill="#ffd34d"><circle cx="41" cy="24" r="3"/><circle cx="15.5" cy="38.7" r="3"/><circle cx="15.5" cy="9.3" r="3"/></g>',
+  "ch2":
+    '<g stroke="#cfdde2" stroke-width="2.6" stroke-linecap="round">' +
+    '<path d="M6.5 17.5 5 10M41.5 30.5 43 38"/></g>' +
+    '<g stroke="#ffd34d" stroke-width="3.6" stroke-linecap="round">' +
+    '<line x1="18.5" y1="20" x2="29.5" y2="20"/><line x1="18.5" y1="28" x2="29.5" y2="28"/></g>' +
+    '<g fill="#39434b" stroke="rgba(255,255,255,.4)" stroke-width="1.2">' +
+    '<circle cx="11" cy="24" r="8"/><circle cx="37" cy="24" r="8"/></g>' +
+    '<g fill="#f4f8f7"><circle cx="5" cy="10" r="3.6"/><circle cx="43" cy="38" r="3.6"/></g>' +
+    '<g font-size="10" font-weight="900" fill="#fff" text-anchor="middle" font-family="Zen Maru Gothic,sans-serif">' +
+    '<text x="11" y="24.5" dominant-baseline="central">C</text>' +
+    '<text x="37" y="24.5" dominant-baseline="central">C</text></g>',
+  "ch3":
+    '<polyline points="5,36 14,25 23,33 32,22 41,30" fill="none" stroke="#e8f2f0" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M23 33v10M32 22l4-10" fill="none" stroke="#e8f2f0" stroke-width="3.6" stroke-linecap="round"/>' +
+    '<g fill="#ffb02e"><circle cx="5" cy="36" r="3.6"/><circle cx="14" cy="25" r="3.6"/>' +
+    '<circle cx="23" cy="33" r="3.6"/><circle cx="32" cy="22" r="3.6"/>' +
+    '<circle cx="23" cy="43" r="3.2"/><circle cx="36" cy="12" r="3.2"/></g>' +
+    '<circle cx="41" cy="30" r="3.6" fill="#2ec4ae"/>',
+  "ch4":
+    '<g stroke="#cfdde2" stroke-width="3" stroke-linecap="round">' +
+    '<path d="M16 20l5-6.5M16 28l5 6.5"/></g>' +
+    '<circle cx="10.5" cy="24" r="7" fill="#39434b" stroke="rgba(255,255,255,.4)" stroke-width="1.2"/>' +
+    '<text x="10.5" y="24.5" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="900" fill="#fff" font-family="Zen Maru Gothic,sans-serif">C</text>' +
+    '<rect x="20" y="6.5" width="25" height="13.5" rx="6.75" fill="#d63a2e"/>' +
+    '<rect x="20" y="28" width="25" height="13.5" rx="6.75" fill="#2f6fd0"/>' +
+    '<g font-size="10.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Zen Maru Gothic,sans-serif">' +
+    '<text x="32.5" y="13.5" dominant-baseline="central">OH</text>' +
+    '<text x="32.5" y="35" dominant-baseline="central">NH₂</text></g>',
+  "ch5":
+    '<g stroke="#cfdde2" stroke-width="2.8" stroke-linecap="round">' +
+    '<path d="M24 10V5.5M36.1 31l4.4 3.6M11.9 31l-4.4 3.6"/></g>' +
+    '<polygon points="24,10 36.1,17 36.1,31 24,38 11.9,31 11.9,17" fill="rgba(46,196,174,.13)" stroke="#e8f2f0" stroke-width="3.2" stroke-linejoin="round"/>' +
+    '<circle cx="24" cy="24" r="7" fill="none" stroke="#2ec4ae" stroke-width="2.8"/>' +
+    '<circle cx="24" cy="5" r="4" fill="#e5483c"/>' +
+    '<circle cx="42" cy="36" r="4" fill="#4a90e2"/>' +
+    '<circle cx="6" cy="36" r="4" fill="#3ecf5e"/>' +
+    '<path d="M42.5 6l1.1 3.1 3.1 1.1-3.1 1.1-1.1 3.1-1.1-3.1-3.1-1.1 3.1-1.1Z" fill="#ffd34d"/>' +
+    '<path d="M5.5 9.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6L2 13l2.6-.9Z" fill="#ffd34d"/>',
+  "ch6":
+    '<g stroke="#cfdde2" stroke-width="2.6" stroke-linecap="round">' +
+    '<path d="M9 17 5.5 11.5M19 36.5 17.5 42M38.5 32.5 43 38"/></g>' +
+    '<polygon points="9,17 19,10.5 29,16 29,30 19,36.5 9,30" fill="rgba(255,176,46,.1)" stroke="#e8f2f0" stroke-width="3" stroke-linejoin="round"/>' +
+    '<polyline points="29,16 39,13 43.5,23 38.5,32.5 29,30" fill="rgba(74,144,226,.12)" stroke="#e8f2f0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<g fill="#4a90e2" stroke="rgba(255,255,255,.5)" stroke-width="1">' +
+    '<circle cx="19" cy="10.5" r="3.4"/><circle cx="29" cy="30" r="3.4"/><circle cx="39" cy="13" r="3.4"/></g>' +
+    '<g fill="#ffb02e"><circle cx="9" cy="30" r="2.2"/><circle cx="43.5" cy="23" r="2.2"/><circle cx="44" cy="39" r="3"/></g>' +
+    '<g fill="#e5483c"><circle cx="4.8" cy="10.5" r="4"/><circle cx="17.2" cy="43.2" r="4"/></g>'
+};
+function achIcon(id){
+  return '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">'+
+    (ACH_ICONS[id]||"")+'</svg>';
+}
+var achievements = {};            /* achievement id -> true (saved on this device) */
+var hintCleared = {};             /* level name -> true, finished after seeing the hint */
+var hintUsedThisLevel = false;    /* reset every time a stage is loaded */
+var lastDiscoveryKey = null;      /* accidental molecule currently on the board */
 var BENZENE_IDX = -1;
 LEVELS.forEach(function(lv,i){ if(lv.name==="ベンゼン") BENZENE_IDX=i; });
 var ringAnnounced = false;        /* unlock fanfare shown once */
@@ -887,15 +1536,20 @@ var swipeGlowId = null;   /* bond about to be cut by a swipe: it glows first */
 var cutMode = false;      /* scissors mode: tap a bond to weaken/cut it */
 var lastTap = null;       /* for double-tap = fit whole molecule */
 var paletteDrag = null; /* material being dragged from the tray {el,x,y,candidate} */
-var tutorialActive = false, tutorialDone = false, tutorialCompleted = false;
+var tutorialActive = false, tutorialDone = false;
 var tutorialReturnIdx = 0, tutorialLoading = false, tutCycleStart = 0, tutLastKey = "";
-/* tutorial stages: 0 bond an H, 1 cut it with the scissors,
-   2 bond again, 3 add the second H. tutOhAfterCut remembers how many
-   O-H bonds remained right after the cut, so "bond again" is detected
-   from the board state however the player got there. */
-var tutStage = 0, tutOhAfterCut = 0;
-var WATER_IDX = -1;
-LEVELS.forEach(function(lv,i){ if(lv.name==="水") WATER_IDX=i; });
+/* tutorial stages, with pieces that never complete a molecule:
+   0 pull a yellow hand to the other C's yellow hand,
+   1 bond H straight from the tray onto a C,
+   2 scissors tap on -> tap the C-H bond (one cut, scissors off),
+   3 put the cut-off hydrogen in the trash,
+   4 pull a free hand to make the C-C double, 5 undo, 6 done.
+   The stage is re-derived from the board plus these three flags,
+   so undo / trash / clear just move the guide back a step. */
+var tutStage = 0;
+var tutCutDone = false, tutTrashDone = false, tutUndoDone = false;
+var tutCelebrated = false;
+var tutSandbox = null; /* fake level (C x2 + H x1) while the tutorial runs */
 var OXYGEN_IDX = -1;
 LEVELS.forEach(function(lv,i){ if(lv.name==="酸素") OXYGEN_IDX=i; });
 var doubleBondGuideShown = false;  /* one-time pill on the oxygen stage */
@@ -905,12 +1559,13 @@ var settled = false;  /* optimized shape reached: physics rests so it stays true
 /* 3D optimized structure: real coordinates, trackball rotation, depth shading.
    depthMix 0 = pop building style, 1 = solid ball-and-stick with perspective. */
 var depthMix = 0;
-var aromaticCircleAt = 0;      /* when the benzene-ring circle appeared (settled) */
+var aromaticCircleAt = 0;      /* when the benzene-ring show started (settled) */
+var aromaticTimers = [], dexAromaticTimers = [];
 var rotQ = [1,0,0,0];          /* rotation quaternion [w,x,y,z] */
 var angVel = {x:0, y:0};       /* inertia / intro auto-rotate (rad per frame) */
 var scene3 = null;             /* {cx, cy, S} projection centre + px per angstrom */
 var sceneLayer = null;
-var BASE3 = {C:23, H:13.5, O:22, N:22, Cl:23};
+var BASE3 = {C:23, H:13.5, O:22, N:22, Cl:23, S:24, P:23.5, F:20.5};
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
 
 var boardWrap = document.getElementById("boardWrap");
@@ -928,7 +1583,7 @@ var previewRing = document.getElementById("previewRing");
 sceneLayer = document.getElementById("scene3d");
 var atomEls = {};   /* id -> <g> */
 
-function level(){ return LEVELS[levelIdx]; }
+function level(){ return tutSandbox || LEVELS[levelIdx]; }
 function atomById(id){ for(var i=0;i<atoms.length;i++) if(atoms[i].id===id) return atoms[i]; return null; }
 function usedHands(id){
   var s=0; bonds.forEach(function(b){ if(b.a===id||b.b===id) s+=b.order; }); return s;
@@ -944,7 +1599,10 @@ function remaining(el){ return (level().counts[el]||0) - (placedCounts()[el]||0)
    itself, where building the ring is the lesson), and placing it spends
    six carbons from the tray. */
 function ringUnlocked(){ return BENZENE_IDX>=0 && !!cleared[BENZENE_IDX]; }
-function ringAvailableHere(){ return ringUnlocked() && levelIdx>BENZENE_IDX; }
+function ringAvailableHere(){
+  return !tutorialActive && ringUnlocked() && levelIdx>BENZENE_IDX &&
+         (level().counts.C||0)>=6;
+}
 function ringPlaceable(){ return ringAvailableHere() && remaining("C")>=6; }
 function boardSize(){ var r=boardWrap.getBoundingClientRect(); return {w:r.width, h:r.height}; }
 function screenToWorld(cx, cy){
@@ -966,6 +1624,7 @@ function formulaHTML(counts){
   }).sort();
   var order = counts.C ? ["C"].concat(counts.H?["H"]:[], rest)
           : (counts.N && counts.H && !counts.O && !counts.Cl) ? ["N","H"]
+          : counts.P ? ["H","P","O"].filter(function(e){ return counts[e]; })
           : (counts.H?["H"]:[]).concat(rest);
   return order.map(function(e){
     return e + (counts[e]>1 ? "<sub>"+counts[e]+"</sub>" : "");
@@ -1053,6 +1712,7 @@ function restore(snap){
   var s = JSON.parse(snap);
   atoms = s.atoms; bonds = s.bonds; nextId = s.nextId;
   selected = null; optAnim = null; settled = false; depthMix = 0; angVel = {x:0,y:0};
+  stopBoardAromatic();
   cutMode=false; boardWrap.classList.remove("cutMode","showTrash","overTrash");
   syncAtomEls(); updateHUD(); checkCelebrate();
 }
@@ -1146,13 +1806,55 @@ function findIsomorphisms(curNodes, curBonds, tgtNodes, tgtBonds, limit){
   bt(0);
   return results;
 }
+/* The two alternating drawings of a benzene ring are the same molecule:
+   o-xylene built (or ring-parted) with its methyls on a single-bonded
+   pair of ring carbons is still o-xylene, so the flipped Kekulé form
+   of the target counts as a match too. Naphthalene has two fused rings
+   and three Kekulé drawings; flipping either ring, or both, reaches
+   each of them (the remaining combination is not a buildable molecule,
+   so it simply never matches). */
+function ringsOf(lv){ return lv.rings3 || (lv.ring3 ? [lv.ring3] : []); }
+/* which alternating pattern a bond is double in during the ring show:
+   naphthalene names its perimeter bonds explicitly, because the shared
+   edge belongs to both rings and stays single while the rest swap */
+function aromParityOf(lv, ia, ib){
+  if(ia==null || ib==null) return -1;
+  if(lv.aromParity){
+    var k = ia<ib ? ia+"-"+ib : ib+"-"+ia;
+    return k in lv.aromParity ? lv.aromParity[k] : -1;
+  }
+  return ringEdgeParity(lv.ring3, ia, ib);
+}
+function flippedRingBonds(bondList, ringIdx){
+  return bondList.map(function(b){
+    var onRing = ringEdgeParity(ringIdx, b.a, b.b) >= 0;
+    return {a:b.a, b:b.b, order:onRing ? (b.order===2?1:2) : b.order};
+  });
+}
+function ringFlipVariants(bondList, rings){
+  var variants = [];
+  for(var mask=1; mask<(1<<rings.length); mask++){
+    var bl = bondList;
+    rings.forEach(function(ring, i){
+      if(mask & (1<<i)) bl = flippedRingBonds(bl, ring);
+    });
+    variants.push(bl);
+  }
+  return variants;
+}
+function mappingsForLevel(lv, limit){
+  var maps=findIsomorphisms(atoms, bonds, lv.graph.nodes, lv.graph.bonds, limit||1);
+  var variants=ringFlipVariants(lv.graph.bonds, ringsOf(lv));
+  for(var i=0; !maps.length && i<variants.length; i++)
+    maps=findIsomorphisms(atoms, bonds, lv.graph.nodes, variants[i], limit||1);
+  return maps.length ? maps : null;
+}
 function clearMappings(limit){
   var lv = level();
   if(atoms.length!==lv.graph.nodes.length) return null;
   if(atoms.some(function(a){ return freeHands(a)!==0; })) return null;
   if(components().length!==1) return null;
-  var maps=findIsomorphisms(atoms, bonds, lv.graph.nodes, lv.graph.bonds, limit||1);
-  return maps.length ? maps : null;
+  return mappingsForLevel(lv, limit);
 }
 function isClear(){ return !!clearMappings(1); }
 function heavySkeletonMatches(){
@@ -1169,7 +1871,13 @@ function heavySkeletonMatches(){
   var tgtB = lv.graph.bonds.filter(function(b){
     return lv.graph.nodes[b.a].el!=="H" && lv.graph.nodes[b.b].el!=="H";
   }).map(function(b){ return {a:idxMap[b.a], b:idxMap[b.b], order:b.order}; });
-  return isomorphic(curHeavy, curB, tgtHeavy, tgtB);
+  if(isomorphic(curHeavy, curB, tgtHeavy, tgtB)) return true;
+  var mappedRings = ringsOf(lv).map(function(ring){
+    return ring.map(function(i){ return idxMap[i]; });
+  });
+  return ringFlipVariants(tgtB, mappedRings).some(function(variant){
+    return isomorphic(curHeavy, curB, tgtHeavy, variant);
+  });
 }
 
 /* ================= free-direction helper ================= */
@@ -1224,7 +1932,7 @@ function syncAtomEls(){
       '<g class="wob" style="animation-delay:'+(-(a.id%7)*0.37)+'s">'+
         '<circle r="'+r+'" fill="url(#g'+a.el+')" stroke="rgba(0,0,0,.35)" stroke-width="1.2"></circle>'+
         '<ellipse cx="'+(-r*0.34)+'" cy="'+(-r*0.42)+'" rx="'+(r*0.34)+'" ry="'+(r*0.2)+'" fill="rgba(255,255,255,.5)"></ellipse>'+
-        '<text text-anchor="middle" dy="0.36em" font-size="'+(r*(a.el.length>1?0.6:0.92))+'" fill="'+(a.el==="H"?"#33424a":"#ffffff")+'">'+a.el+'</text>'+
+        '<text text-anchor="middle" dy="0.36em" font-size="'+(r*(a.el.length>1?0.6:0.92))+'" fill="'+(EL_TEXT[a.el]||"#ffffff")+'">'+a.el+'</text>'+
       '</g>'+
       '<circle class="hit" r="'+(r+9)+'" fill="transparent"></circle>';
     atomLayer.appendChild(g);
@@ -1303,14 +2011,19 @@ function ringCircleGeom(models, ringIdx){
     var d=sub(models[ringIdx[i]],cen);
     r+=Math.hypot(d[0],d[1],d[2]);
   }
-  /* ring radius 1.40 A -> circle 0.83 A: clear of the atoms and of the
-     inner lines of the alternating double bonds */
-  return {cen:cen, e1:e1, e2:e2, r:r/6*0.59};
+  var ringR=r/6;
+  /* ring radius 1.40 A -> final circle 0.83 A: clear of the atoms and of
+     the inner lines of the alternating double bonds. The circle is born
+     bigger, at rStart: just inside those inner lines (the bond lines sit
+     at the apothem, 0.87*ringR, their inner partners a touch closer), so
+     it reads as the swapping double bonds settling into a ring, and then
+     it shrinks inward to the final circle. */
+  return {cen:cen, e1:e1, e2:e2, r:ringR*0.59, rStart:ringR*0.79};
 }
-function ringCirclePath(geom, project){
+function ringCirclePath(geom, project, radius){
   var pts=[];
   for(var i=0;i<48;i++){
-    var t=i/48*2*Math.PI, c=Math.cos(t)*geom.r, s=Math.sin(t)*geom.r;
+    var t=i/48*2*Math.PI, c=Math.cos(t)*radius, s=Math.sin(t)*radius;
     var p=project([
       geom.cen[0]+c*geom.e1[0]+s*geom.e2[0],
       geom.cen[1]+c*geom.e1[1]+s*geom.e2[1],
@@ -1320,6 +2033,133 @@ function ringCirclePath(geom, project){
   }
   return pts.join(" ")+" Z";
 }
+/* The benzene-ring show, played when the molecule settles into its real
+   shape (and again when its dex card is opened big): the double bonds
+   clack back and forth between the two alternating patterns a few times,
+   slow enough to follow with the eye, then the extra lines melt away and
+   a circle forms just inside where their inner lines were, shrinks
+   inward to its resting size, and six glowing electrons go round it,
+   easing to a stop and fading out. What is left is the quiet truth of
+   the ring: six equal bonds and the circle. Everything is drawn in the
+   ring's own plane, so it turns with the molecule. circleIn tracks the
+   shrink: 0 at the outer (inner-line) radius, 1 at the final radius. */
+var AROM_STEP=420, AROM_FLIPS=4, AROM_MERGE_AT=1960,
+    AROM_MERGE_DUR=900, AROM_SPIN_DUR=1700;
+var AROM_TOTAL=AROM_MERGE_AT+AROM_MERGE_DUR+AROM_SPIN_DUR;
+var AROM_DONE={phase:"done",pattern:0,flash:0,circle:1,circleIn:1,merge:1,spinAngle:0,dots:0};
+function aromaticState(startAt, now){
+  if(!startAt) return null;
+  var t=(now||Date.now())-startAt;
+  if(t<0) t=0;
+  if(t<AROM_MERGE_AT){
+    var idx=Math.floor(t/AROM_STEP);
+    var flash=idx===0?0:Math.max(0,1-(t-idx*AROM_STEP)/190);
+    return {phase:"swap", pattern:idx%2, flash:flash*flash,
+            circle:0, circleIn:0, merge:0, spinAngle:0, dots:0};
+  }
+  if(t<AROM_MERGE_AT+AROM_MERGE_DUR){
+    var m=(t-AROM_MERGE_AT)/AROM_MERGE_DUR;
+    function smooth(x){ x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); }
+    /* staggered so each step can be followed: the double lines merge
+       first, the circle fades in at its outer radius and holds a beat,
+       then shrinks inward while the electrons fade in on it, riding the
+       shrink down before they start going round */
+    return {phase:"merge", pattern:AROM_FLIPS%2, flash:0,
+            circle:smooth(m/0.28), circleIn:smooth((m-0.18)/0.82),
+            merge:smooth(m/0.62), spinAngle:0, dots:smooth((m-0.32)/0.68)};
+  }
+  var s=Math.min(1,(t-AROM_MERGE_AT-AROM_MERGE_DUR)/AROM_SPIN_DUR);
+  var se=(1-Math.cos(Math.PI*s))/2; /* spins up gently, then rests */
+  var dots=s<0.62 ? 1 : Math.max(0,1-(s-0.62)/0.38);
+  return {phase:s>=1?"done":"spin", pattern:AROM_FLIPS%2, flash:0,
+          circle:1, circleIn:1, merge:1, spinAngle:se*Math.PI*4, dots:dots}; /* 2 turns */
+}
+/* which alternating pattern a ring bond belongs to: 0 or 1, -1 if the
+   bond is not one of the six ring bonds */
+function ringEdgeParity(ringIdx, ia, ib){
+  if(!ringIdx || ia==null || ib==null) return -1;
+  var pa=ringIdx.indexOf(ia), pb=ringIdx.indexOf(ib);
+  if(pa<0 || pb<0) return -1;
+  if((pa+1)%6===pb) return pa%2;
+  if((pb+1)%6===pa) return pb%2;
+  return -1;
+}
+/* how one ring bond is drawn in this state of the show */
+function aromaticBond(state, parity){
+  if(!state || parity<0) return null;
+  if(state.phase==="swap"){
+    return parity===state.pattern
+      ? {double:true, offMul:1+0.38*state.flash, flash:state.flash, merge:0}
+      : {double:false, offMul:0, flash:0, merge:0};
+  }
+  if(state.phase==="merge" && parity===state.pattern)
+    return {double:true, offMul:1-state.merge, flash:0, merge:state.merge};
+  return {double:false, offMul:0, flash:0, merge:1};
+}
+/* the circle plus the orbiting electrons, in the ring plane */
+function ringCircleSVG(geom, project, state, strokeW, dotR){
+  if(!geom || !state || state.circle<=0.003) return "";
+  var op=state.circle.toFixed(3);
+  /* born at the inner lines' radius, shrinking to the resting circle;
+     the electrons ride the same radius, so they spiral in with it
+     (in the ring plane, hence following any rotation of the molecule) */
+  var circleIn=(state.circleIn==null?1:state.circleIn);
+  var rStart=(geom.rStart==null?geom.r:geom.rStart);
+  var circleR=rStart+(geom.r-rStart)*circleIn;
+  var d=ringCirclePath(geom, project, circleR);
+  var html='<path d="'+d+'" fill="none" stroke="rgba(255,176,46,.28)" stroke-width="'+
+           (strokeW*2.25)+'" stroke-linejoin="round" opacity="'+op+'"/>'+
+           '<path d="'+d+'" fill="none" stroke="#ffd34d" stroke-width="'+strokeW+
+           '" stroke-linejoin="round" opacity="'+op+'"/>';
+  if(state.dots>0.003){
+    for(var k=0;k<6;k++){
+      for(var j=0;j<3;j++){ /* the electron and its two fading trails */
+        var ang=state.spinAngle + k*Math.PI/3 - j*0.20;
+        var c=Math.cos(ang)*circleR, s=Math.sin(ang)*circleR;
+        var p=project([
+          geom.cen[0]+c*geom.e1[0]+s*geom.e2[0],
+          geom.cen[1]+c*geom.e1[1]+s*geom.e2[1],
+          geom.cen[2]+c*geom.e1[2]+s*geom.e2[2]
+        ]);
+        var dim=(p.z==null)?1:Math.max(0.45,Math.min(1,0.78+p.z*0.35));
+        var o=state.dots*dim*(j===0?0.95:j===1?0.45:0.2);
+        var r=dotR*(j===0?1:j===1?0.72:0.5)*(p.p||1);
+        if(j===0)
+          html+='<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(r*2.1).toFixed(1)+
+                '" fill="rgba(255,176,46,.25)" opacity="'+o.toFixed(3)+'"/>';
+        html+='<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+r.toFixed(1)+
+              '" fill="#ffd34d" stroke="rgba(180,110,0,.55)" stroke-width="1" opacity="'+o.toFixed(3)+'"/>';
+        if(j===0)
+          html+='<circle cx="'+(p.x-r*0.3).toFixed(1)+'" cy="'+(p.y-r*0.3).toFixed(1)+'" r="'+(r*0.38).toFixed(1)+
+                '" fill="#ffffff" opacity="'+(o*0.9).toFixed(3)+'"/>';
+      }
+    }
+  }
+  return html;
+}
+function clearTimers(list){ list.forEach(function(id){ clearTimeout(id); }); list.length=0; }
+/* a soft clack on each swap, a quiet chime as the circle takes over */
+function scheduleAromaticSounds(list, delayMs, guard){
+  clearTimers(list);
+  for(var i=1;i<=AROM_FLIPS;i++){
+    (function(n){
+      list.push(setTimeout(function(){
+        if(guard && !guard()) return;
+        tone(n%2?330:285,.055,"triangle",.075);
+        tone(150,.07,"sine",.055,.01);
+        buzz(6);
+      }, delayMs+n*AROM_STEP));
+    })(i);
+  }
+  list.push(setTimeout(function(){
+    if(guard && !guard()) return;
+    tone(1047,.28,"sine",.04); tone(1568,.34,"sine",.03,.08);
+  }, delayMs+AROM_MERGE_AT+AROM_MERGE_DUR));
+}
+function stopBoardAromatic(){
+  aromaticCircleAt=0;
+  clearTimers(aromaticTimers);
+}
 /* solid mode: bonds and atoms painter-sorted by depth, nearer = bigger/brighter */
 function renderScene3D(){
   var items = [];
@@ -1328,17 +2168,21 @@ function renderScene3D(){
     if(A && B) items.push({z:((A._z||0)+(B._z||0))/2, bond:b, A:A, B:B});
   });
   atoms.forEach(function(a){ items.push({z:(a._z||0), atom:a}); });
-  /* the ring circle appears once the molecule has settled into its real
-     shape, then stays in the ring plane while it is turned */
-  var ringGeom=null;
-  if(settled && level().ring3 && aromaticCircleAt && scene3){
+  /* once settled into its real shape, a benzene ring plays its show:
+     double bonds swapping, then the circle with electrons going round
+     (naphthalene plays it in both of its fused rings at once) */
+  var arom=(settled && ringsOf(level()).length && aromaticCircleAt)
+    ? aromaticState(aromaticCircleAt) : null;
+  if(arom && arom.circle>0.003 && scene3){
     var models=[];
     atoms.forEach(function(a){
       if(a.model && a.modelIdx!=null) models[a.modelIdx]=a.model;
     });
-    ringGeom=ringCircleGeom(models, level().ring3);
-    if(ringGeom)
-      items.push({z:rotVec(rotQ, ringGeom.cen)[2], ring:ringGeom});
+    ringsOf(level()).forEach(function(ring){
+      var ringGeom=ringCircleGeom(models, ring);
+      if(ringGeom)
+        items.push({z:rotVec(rotQ, ringGeom.cen)[2], ring:ringGeom});
+    });
   }
   items.sort(function(p,q){ return p.z - q.z; });
   var html = "";
@@ -1350,22 +2194,29 @@ function renderScene3D(){
       var tA = dispR(A)*0.82, tB = dispR(B)*0.82;
       var x1 = A.x+ux*tA, y1 = A.y+uy*tA, x2 = B.x-ux*tB, y2 = B.y-uy*tB;
       var pAvg = ((A._p||1)+(B._p||1))/2;
-      var offs = b.order===1 ? [0] : b.order===2 ? [-4.6,4.6] : [-7,0,7];
-      var wPop = b.order===1 ? 6.5 : 4.6;
-      var w = wPop + ((b.order===1?8:5.2)*pAvg - wPop) * depthMix;
+      var wSingle = 6.5 + (8*pAvg - 6.5) * depthMix;
+      var wDouble = 4.6 + (5.2*pAvg - 4.6) * depthMix;
+      var ab = arom ? aromaticBond(arom,
+        aromParityOf(level(), A.modelIdx, B.modelIdx)) : null;
+      var offs, w;
+      if(ab){
+        offs = ab.double ? [-4.6*ab.offMul, 4.6*ab.offMul] : [0];
+        w = ab.double ? wDouble + (wSingle-wDouble)*ab.merge : wSingle;
+      }else{
+        offs = b.order===1 ? [0] : b.order===2 ? [-4.6,4.6] : [-7,0,7];
+        w = b.order===1 ? wSingle : wDouble;
+      }
       var depthT = Math.max(0, Math.min(1, 0.5 + it.z*0.24));
       var col = lerpCol([207,221,226], lerpCol([96,120,132],[232,242,245],depthT).match(/\d+/g).map(Number), depthMix);
+      if(ab && ab.flash>0)
+        col = lerpCol(col.match(/\d+/g).map(Number), [255,176,46], ab.flash*0.85);
       offs.forEach(function(o){
         var oo = o * (0.75 + 0.25*pAvg);
         html += '<line stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round" x1="'+(x1+px*oo)+'" y1="'+(y1+py*oo)+
                 '" x2="'+(x2+px*oo)+'" y2="'+(y2+py*oo)+'"/>';
       });
     }else if(it.ring){
-      var fade=Math.min(1, Math.max(0,(Date.now()-aromaticCircleAt)/450));
-      var op=(fade*fade*(3-2*fade)).toFixed(3);
-      var d=ringCirclePath(it.ring, projectPoint);
-      html += '<path d="'+d+'" fill="none" stroke="rgba(255,176,46,.28)" stroke-width="9" stroke-linejoin="round" opacity="'+op+'"/>'+
-              '<path d="'+d+'" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linejoin="round" opacity="'+op+'"/>';
+      html += ringCircleSVG(it.ring, projectPoint, arom, 4, 5.2);
     }else{
       var a = it.atom, r = dispR(a), z = a._z || 0;
       var shade = depthMix * Math.max(0, Math.min(0.50, 0.22 - z*0.20));
@@ -1375,7 +2226,7 @@ function renderScene3D(){
         (shade > 0.01 ? '<circle r="'+r+'" fill="#04141c" opacity="'+shade.toFixed(3)+'"></circle>' : '')+
         '<ellipse cx="'+(-r*0.34)+'" cy="'+(-r*0.42)+'" rx="'+(r*0.34)+'" ry="'+(r*0.2)+'" fill="rgba(255,255,255,'+hi.toFixed(3)+')"></ellipse>'+
         '<text text-anchor="middle" dy="0.36em" font-size="'+(r*(a.el==="H"?1.0:a.el.length>1?0.62:0.92))+
-        '" font-family="Zen Maru Gothic,sans-serif" font-weight="900" fill="'+(a.el==="H"?"#33424a":"#ffffff")+'">'+a.el+'</text></g>';
+        '" font-family="Zen Maru Gothic,sans-serif" font-weight="900" fill="'+(EL_TEXT[a.el]||"#ffffff")+'">'+a.el+'</text></g>';
     }
   });
   sceneLayer.innerHTML = html;
@@ -1736,6 +2587,10 @@ function loop(){
     dexQ=qMul(qFromEuler(dexVel.x, dexVel.y), dexQ);
     dexVel.x*=0.965; dexVel.y*=0.965;
     renderDexDetail();
+  }else if(dexDetailIdx>=0 && dexAromaticAt &&
+           Date.now()-dexAromaticAt<AROM_TOTAL){
+    /* the ring show keeps playing even while the molecule is held still */
+    renderDexDetail();
   }
   if(drag && drag.kind==="atom"){ stepAtomDrag(drag); updateCandidate(); }
   if(drag && drag.kind==="trace") updateTraceCandidate();
@@ -1775,23 +2630,32 @@ function statusMessage(){
 }
 function updateHUD(){
   var lv=level();
-  /* palette */
+  /* palette: the five usual materials always show; S, P and F join the
+     tray only on the stages that use them, like the ring part */
+  var palVisible=0;
   document.querySelectorAll(".pal").forEach(function(btn){
     var el=btn.dataset.el;
     if(el==="ring"){
       var avail=ringAvailableHere();
       var rings=avail ? Math.floor(remaining("C")/6) : 0;
       btn.style.display=avail ? "" : "none";
+      if(avail) palVisible++;
       btn.querySelector(".left").textContent=rings;
       btn.classList.toggle("empty", rings<=0);
       btn.classList.toggle("ringNew", avail && rings>0 && !ringUsed);
       return;
     }
+    var extra=(el==="S"||el==="P"||el==="F");
+    var show=!extra || !!(lv.counts && lv.counts[el]);
+    btn.style.display=show ? "" : "none";
+    if(show) palVisible++;
     var left=remaining(el);
     btn.querySelector(".left").textContent=left;
     btn.classList.toggle("empty", left<=0);
   });
-  document.getElementById("palette").classList.toggle("hasRing", ringAvailableHere());
+  var palEl=document.getElementById("palette");
+  palEl.style.gridTemplateColumns="repeat("+Math.max(1,palVisible)+",1fr)";
+  palEl.classList.toggle("hasRing", palVisible>=6);
   /* free-hand pill next to the target */
   var placed=atoms.length;
   var freeTotal=atoms.reduce(function(s,a){return s+freeHands(a);},0);
@@ -1800,11 +2664,17 @@ function updateHUD(){
     !placed ? "—" : freeTotal>0 ? String(freeTotal) : "✓";
   pill.classList.toggle("calm", placed>0 && freeTotal===0);
   document.getElementById("undoBtn").disabled=!undoStack.length;
-  /* levels progress */
+  /* levels progress: the strip and the count stay inside the chapter;
+     the whole 50 live on the dex badge and the chapter screen */
   var done=Object.keys(cleared).length;
-  document.getElementById("prog").textContent=done+"/"+LEVELS.length;
+  var ci=chapterOf(levelIdx);
+  document.getElementById("prog").textContent=
+    "Ch"+(ci+1)+" "+chapterClearedCount(ci)+"/"+CHAPTERS[ci].count;
+  document.getElementById("chapBtnLabel").textContent=(ci+1)+"章";
   document.getElementById("dexBadge").textContent=done;
-  document.querySelectorAll(".lvl").forEach(function(btn,i){
+  document.getElementById("achBadge").textContent=Object.keys(achievements).length;
+  document.querySelectorAll(".lvl").forEach(function(btn){
+    var i=+btn.dataset.i;
     btn.classList.toggle("on", i===levelIdx);
     btn.classList.toggle("cleared", !!cleared[i]);
   });
@@ -1831,7 +2701,9 @@ function updateHUD(){
     }
   }
   if(cutMode){
-    msgEl.textContent="";
+    /* standing signal while the scissors are on (the tutorial caption
+       already says it there, so no duplicate pill) */
+    msgEl.textContent=tutorialActive ? "" : "結合をタップして切ろう";
     msgEl.className="warn";
     return;
   }
@@ -1962,6 +2834,7 @@ function strengthenBond(b){
    Strengthening stays hand-pull only, never a button. */
 function swipeWeakenBond(b){
   if(!b) return;
+  var withScissors=cutMode;
   pushUndo();
   var A=atomById(b.a), B=atomById(b.b);
   var mx=A&&B?(A.x+B.x)/2:0, my=A&&B?(A.y+B.y)/2:0;
@@ -1970,21 +2843,23 @@ function swipeWeakenBond(b){
   if(b.order>1){
     b.order-=1;
     tone(520,.12,"triangle",.1); tone(340,.16,"triangle",.09,.06); buzz(20);
-    setTransient("弱くなった","");
+    if(!tutorialActive) setTransient("弱くなった","");
   }else{
     bonds=bonds.filter(function(x){return x.id!==b.id;});
     tone(300,.14,"triangle",.09); tone(190,.18,"triangle",.08,.06); buzz(24);
-    setTransient("切れた","");
-    /* tutorial: cutting the O-H bond is the scissors lesson. Advance to
-       "bond again" and put the scissors away so the next drag just works. */
-    if(tutorialActive && A && B &&
-       ((A.el==="O"&&B.el==="H")||(A.el==="H"&&B.el==="O"))){
-      if(tutStage<=1){ tutStage=2; tutOhAfterCut=tutOhBonds().length; }
-      else if(tutStage===2){ tutOhAfterCut=tutOhBonds().length; }
-      if(cutMode) setCutMode(false);
+    if(!tutorialActive) setTransient("切れた","");
+    /* tutorial: only a cut made with the scissors ON counts as the
+       scissors lesson (a swipe or a yank just sends the guide back to
+       re-bonding the H). */
+    if(tutorialActive && withScissors && A && B &&
+       ((A.el==="C"&&B.el==="H")||(A.el==="H"&&B.el==="C"))){
+      tutCutDone=true;
       tutLastKey="";
     }
   }
+  /* one use and the scissors switch themselves off: a cut is a cut,
+     there is no separate "tap to switch off" step to learn */
+  if(withScissors) setCutMode(false);
   afterMutation();
 }
 function afterMutation(){
@@ -1993,43 +2868,8 @@ function afterMutation(){
 }
 function checkCelebrate(){
   if(tutorialActive){
-    /* backstop: an H-H bond (e.g. restored by undo) is undone gently */
-    var wrong=bonds.filter(function(b){
-      var A=atomById(b.a), B=atomById(b.b);
-      return A&&B&&A.el==="H"&&B.el==="H";
-    });
-    if(wrong.length){
-      var wids={}; wrong.forEach(function(b){ wids[b.id]=true; });
-      bonds=bonds.filter(function(b){ return !wids[b.id]; });
-      setTransient("Oに重ねよう","");
-    }
-    var tmaps=clearMappings(512);
-    /* water finished before the scissors lesson: hold the celebration
-       until the cut-and-rebond has happened (the guide asks for the cut) */
-    if(tmaps && tutStage>=2){
-      if(!tutorialCompleted){
-        tutorialCompleted=true; selected=null;
-        if(cutMode) setCutMode(false);
-        /* the water made in the tutorial counts: first dex entry,
-           badge and toast included. The water stage itself stays
-           playable afterwards like any other. */
-        if(WATER_IDX>=0 && !cleared[WATER_IDX]){
-          cleared[WATER_IDX]=true;
-          saveProgress();
-          setTimeout(showDexToast, 700);
-        }
-        sndClear(); buzz([24,40,24]);
-        boardWrap.classList.add("rotatable");
-        var centre=startOptimize(tmaps);
-        if(centre) fxPulses.push({x:centre.x, y:centre.y,
-          t0:Date.now()+150, maxR:170, color:"#ffd34d"});
-        tutLastKey="";
-      }
-    }else if(tutorialCompleted){
-      tutorialCompleted=false; cancelSettle(); hideRotateHint();
-      boardWrap.classList.remove("rotatable");
-      tutLastKey="";
-    }
+    /* sandbox pieces: nothing completes, nothing is registered in the
+       dex. The first real clear is still the player's own. */
     updateHUD();
     return;
   }
@@ -2043,10 +2883,27 @@ function checkCelebrate(){
     }).sort().join("|")+atoms.length;
     var isNew=!cleared[levelIdx];
     cleared[levelIdx]=true;
-    if(isNew) saveProgress();
+    /* looking at the model and then finishing counts toward lookup,
+       replays included, so peeking is never a loss */
+    var hintNew=false;
+    if(hintUsedThisLevel && !hintCleared[level().name]){
+      hintCleared[level().name]=true; hintNew=true;
+    }
+    if(isNew || hintNew) saveProgress();
+    unlockAchievements(eligibleAchievements(),
+      {delay:isNew?1650:750, belowDex:isNew});
     if(lastCelebrated!==sig+levelIdx){
       lastCelebrated=sig+levelIdx;
       celebrate(maps, isNew);
+      /* finishing a chapter gets its own beat: what its molecules had
+         in common, once the molecule itself has settled */
+      if(isNew && chapterDone(chapterOf(levelIdx))){
+        (function(ci,atIdx){
+          setTimeout(function(){
+            if(levelIdx===atIdx && clearBarShown) showChapterClear(ci);
+          },1900);
+        })(chapterOf(levelIdx),levelIdx);
+      }
     }else{
       if(!clearBarShown) showClearBar(false);
       /* disturbed after completion (dragged around): glide back to the real shape */
@@ -2056,8 +2913,32 @@ function checkCelebrate(){
   }else{
     lastCelebrated=null;
     optAnim=null; settled=false; depthMix=0; angVel={x:0,y:0};
+    stopBoardAromatic();
     hideClearBar();
+    checkAccidentalDiscovery();
   }
+}
+/* A finished molecule that is not the target but is a real, registered
+   one (same materials, different wiring: an isomer built on its
+   partner's stage). It does not clear anything; it is just noticed. */
+function checkAccidentalDiscovery(){
+  var lv=level(), found=-1;
+  if(atoms.length===lv.graph.nodes.length &&
+     !atoms.some(function(a){ return freeHands(a)!==0; }) &&
+     components().length===1){
+    for(var i=0;i<LEVELS.length;i++){
+      if(i===levelIdx) continue;
+      if(formulaKey(LEVELS[i].counts)!==formulaKey(lv.counts)) continue;
+      if(mappingsForLevel(LEVELS[i],1)){ found=i; break; }
+    }
+  }
+  if(found<0){ lastDiscoveryKey=null; return; }
+  var key=levelIdx+":"+found;
+  if(lastDiscoveryKey===key) return;
+  lastDiscoveryKey=key;
+  setTransient("あれ？　これは"+LEVELS[found].name+"だ！","good",4600);
+  updateHUD();
+  unlockAchievements(["discovery"],{delay:650});
 }
 
 /* ================= optimized structure =================
@@ -2070,7 +2951,7 @@ function easeOutBack(t){ var s=1.1, u=t-1; return 1+(s+1)*u*u*u+s*u*u; }
 function easeOutCubic(t){ return 1-Math.pow(1-t,3); }
 function cancelSettle(){
   optAnim=null; settled=false; depthMix=0; angVel={x:0,y:0};
-  aromaticCircleAt=0;
+  stopBoardAromatic();
 }
 /* --- quaternion trackball --- */
 function qMul(a, b){
@@ -2186,7 +3067,8 @@ function startOptimize(maps){
   if(reduce){
     rotQ = qTo; depthMix = 1; view = {k:1, tx:0, ty:0};
     updateProjected(); optAnim = null; settled = true;
-    aromaticCircleAt = lv.ring3 ? Date.now()-1000 : 0;
+    clearTimers(aromaticTimers);
+    aromaticCircleAt = ringsOf(lv).length ? Date.now()-AROM_TOTAL-1000 : 0;
     showRotateHint();
     return {x:scene3.cx, y:scene3.cy};
   }
@@ -2207,8 +3089,13 @@ function finishOptimize(autoSpin){
   view = {k:1, tx:0, ty:0};
   updateProjected();
   settled = true;
-  /* settled into the real shape: the benzene ring's circle fades in now */
-  aromaticCircleAt = level().ring3 ? Date.now() : 0;
+  /* settled into the real shape: the benzene ring's show starts now */
+  if(ringsOf(level()).length){
+    aromaticCircleAt = Date.now();
+    scheduleAromaticSounds(aromaticTimers, 0, function(){
+      return !document.getElementById("dexOverlay").classList.contains("show");
+    });
+  }else stopBoardAromatic();
   if(autoSpin){
     angVel = {x:0.0012, y:0.0135}; /* a gentle turn, then it rests */
     tone(880,.22,"sine",.07); buzz(12);
@@ -2237,8 +3124,10 @@ function showClearBar(animate){
   if(cutMode) setCutMode(false);
   var lv=level();
   var allDone=Object.keys(cleared).length===LEVELS.length;
-  document.getElementById("clearTitle").textContent =
+  var clearTitleEl=document.getElementById("clearTitle");
+  clearTitleEl.textContent =
     allDone ? "全"+LEVELS.length+"問クリア！" : lv.name+" 完成！";
+  clearTitleEl.classList.toggle("longName", !allDone && lv.name.length>8);
   document.getElementById("clearFormula").innerHTML=formulaHTML(lv.counts);
   document.getElementById("clearFact").textContent=lv.fact;
   document.getElementById("dock").classList.add("clear");
@@ -2288,25 +3177,38 @@ function celebrate(maps, isNew){
 /* ================= level setup ================= */
 function loadLevel(idx){
   if(tutorialActive && !tutorialLoading){
-    tutorialActive=false; tutorialCompleted=false; tutorialDone=true;
+    tutorialActive=false; tutSandbox=null; tutorialDone=true;
     saveProgress(); hideTutorialLayer();
   }
   levelIdx=idx;
+  if(chapterOf(idx)!==stripChapter) buildLevelList();
+  hideChapterClear();
+  hintUsedThisLevel=false; lastDiscoveryKey=null;
   atoms=[]; bonds=[]; undoStack=[]; selected=null; lastCelebrated=null;
   optAnim=null; settled=false; depthMix=0; angVel={x:0,y:0}; rotQ=[1,0,0,0]; scene3=null;
-  aromaticCircleAt=0;
+  stopBoardAromatic();
   transientMsg=null;
   var size=boardSize();
   view={k:level().initZoom, tx:size.w/2*(1-level().initZoom), ty:(size.h/2+26)*(1-level().initZoom)};
   homeView={k:view.k, tx:view.tx, ty:view.ty};
-  document.getElementById("targetName").textContent=level().name;
-  document.getElementById("targetFormula").innerHTML=formulaHTML(level().counts);
+  var targetNameEl=document.getElementById("targetName");
+  /* the longest name wraps on phones; give it a balanced break point
+     (p-ヒドロキシ / アゾベンゼン) instead of stranding the last kana */
+  if(level().name.length>11){
+    targetNameEl.innerHTML=level().name.replace("アゾ","<wbr>アゾ");
+  }else{
+    targetNameEl.textContent=level().name;
+  }
+  targetNameEl.classList.toggle("longName", level().name.length>8);
+  targetNameEl.classList.toggle("xlongName", level().name.length>11);
+  document.getElementById("targetFormula").innerHTML=
+    tutSandbox ? "" : formulaHTML(level().counts);
   hideClearBar();
   cutMode=false;
   boardWrap.classList.remove("cutMode","showTrash","overTrash","draggingAtom");
   fxPulses=[]; fxHands=[];
   syncAtomEls(); updateHUD();
-  var curBtn=document.querySelectorAll(".lvl")[idx];
+  var curBtn=document.querySelector('.lvl[data-i="'+idx+'"]');
   var strip=document.getElementById("levelList");
   if(curBtn && strip){
     strip.scrollTo({left:curBtn.offsetLeft-(strip.clientWidth-curBtn.offsetWidth)/2,
@@ -2322,32 +3224,44 @@ function updateLevelStripFade(){
   strip.classList.toggle("fadeL", strip.scrollLeft>6);
   strip.classList.toggle("fadeR", strip.scrollLeft<max-6);
 }
+/* the stage strip shows the current chapter only (at most 12), so it
+   fits without a long sideways hunt; the chapter screen is the map
+   for jumping between chapters */
+var stripChapter=-1;
 function buildLevelList(){
+  var ci=chapterOf(levelIdx);
+  stripChapter=ci;
   var list=document.getElementById("levelList");
-  LEVELS.forEach(function(lv,i){
-    var btn=document.createElement("button");
-    btn.type="button"; btn.className="lvl";
-    btn.innerHTML='<span class="no">'+(i+1)+'</span><span class="done" aria-hidden="true">✓</span>';
-    btn.setAttribute("aria-label","お題"+(i+1)+" "+lv.name);
-    btn.addEventListener("click",function(){ loadLevel(i); tone(600,.07,"triangle",.06); });
-    list.appendChild(btn);
-  });
-  list.addEventListener("scroll",updateLevelStripFade,{passive:true});
-  list.addEventListener("wheel",function(e){
-    if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
-      list.scrollLeft+=e.deltaY; e.preventDefault();
-    }
-  },{passive:false});
+  list.innerHTML="";
+  for(var k=0;k<CHAPTERS[ci].count;k++){
+    (function(i,no){
+      var btn=document.createElement("button");
+      btn.type="button"; btn.className="lvl"; btn.dataset.i=i;
+      btn.innerHTML='<span class="no">'+no+'</span><span class="done" aria-hidden="true">✓</span>';
+      btn.setAttribute("aria-label","Chapter "+(ci+1)+" お題"+no+" "+LEVELS[i].name);
+      btn.addEventListener("click",function(){ loadLevel(i); tone(600,.07,"triangle",.06); });
+      list.appendChild(btn);
+    })(chapterStart[ci]+k,k+1);
+  }
+  if(!list.dataset.wired){
+    list.dataset.wired="1";
+    list.addEventListener("scroll",updateLevelStripFade,{passive:true});
+    list.addEventListener("wheel",function(e){
+      if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+        list.scrollLeft+=e.deltaY; e.preventDefault();
+      }
+    },{passive:false});
+  }
   updateLevelStripFade();
 }
 function buildPalette(){
   var pal=document.getElementById("palette");
-  ["C","H","O","N","Cl"].forEach(function(el){
+  ["C","H","O","N","Cl","S","P","F"].forEach(function(el){
     var btn=document.createElement("button");
     btn.type="button"; btn.className="pal"; btn.dataset.el=el;
     var dots=""; for(var di=0;di<VALENCE[el];di++) dots+="<i></i>";
     btn.innerHTML='<span class="left">0</span><span class="ball">'+el+'</span>'+
-                  '<span class="hands" aria-hidden="true">'+dots+'</span>';
+                  '<span class="hands'+(VALENCE[el]>=5?" many":"")+'" aria-hidden="true">'+dots+'</span>';
     btn.setAttribute("aria-label",EL_NAME[el]+"を置く。手は"+VALENCE[el]+"本");
     pal.appendChild(btn);
     attachPaletteDrag(btn, el);
@@ -2371,7 +3285,10 @@ var GHOST_BG={
   H:"radial-gradient(circle at 34% 30%,#ffffff,#c3ced2 78%)",
   O:"radial-gradient(circle at 34% 30%,#ff8a7a,#c81e1e 74%)",
   N:"radial-gradient(circle at 34% 30%,#7db1f2,#1d55b8 74%)",
-  Cl:"radial-gradient(circle at 34% 30%,#8fe388,#1f9d2e 74%)"
+  Cl:"radial-gradient(circle at 34% 30%,#8fe388,#1f9d2e 74%)",
+  S:"radial-gradient(circle at 34% 30%,#ffe873,#d9a406 74%)",
+  P:"radial-gradient(circle at 34% 30%,#ffb066,#e06a00 74%)",
+  F:"radial-gradient(circle at 34% 30%,#a8ecd0,#14967a 74%)"
 };
 /* The atom a material is being held over, if any: nearest centre within
    touching distance. The same test decides the preview and the drop, so
@@ -2383,8 +3300,7 @@ function overlapCandidate(el, x, y){
     if(d<rMove+radius(o)+16 && d<bestD){ bestD=d; best=o; }
   });
   if(!best) return null;
-  var blocked=(tutorialActive && el==="H" && best.el==="H") ? "Oに重ねよう" : null;
-  return {id:best.id, valid:!blocked && freeHands(best)>0, blockedText:blocked};
+  return {id:best.id, valid:freeHands(best)>0, blockedText:null};
 }
 function attachPaletteDrag(btn, el){
   var startX=0,startY=0,active=false,moved=false;
@@ -2410,7 +3326,7 @@ function attachPaletteDrag(btn, el){
     ghost.classList.remove("ringGhost");
     ghost.innerHTML=""; ghost.textContent=el;
     ghost.style.background=GHOST_BG[el];
-    ghost.style.color=el==="H"?"#33424a":"#fff";
+    ghost.style.color=EL_TEXT[el]||"#fff";
     ghost.style.display="grid";
     track(e);
     e.preventDefault();
@@ -2505,14 +3421,13 @@ function candidateFor(A, other){
   bonds.forEach(function(b){
     if((b.a===A.id&&b.b===other.id)||(b.a===other.id&&b.b===A.id)) existing=b;
   });
-  var blocked = (tutorialActive && A.el==="H" && other.el==="H") ? "Oに重ねよう" : null;
   return {
     id:other.id,
     type: existing ? "strengthen" : "new",
     bondId: existing ? existing.id : null,
     order: existing ? existing.order : 0,
-    valid: !blocked && (!existing || existing.order<3) && freeHands(A)>0 && freeHands(other)>0,
-    blockedText: blocked,
+    valid: (!existing || existing.order<3) && freeHands(A)>0 && freeHands(other)>0,
+    blockedText: null,
     otherEl:other.el
   };
 }
@@ -2722,7 +3637,7 @@ svg.addEventListener("pointerdown",function(e){
     return;
   }
   if(ids.length>2) return;
-  if(clearBarShown || (tutorialActive && tutorialCompleted)){
+  if(clearBarShown){
     if(optAnim) finishOptimize(false);
     drag={kind:"rotate", startX:e.clientX, startY:e.clientY,
           lastX:e.clientX, lastY:e.clientY, moved:false};
@@ -2963,6 +3878,7 @@ function endDrag(e){
        the fading preview already showed exactly what will vanish */
     if(d.trashArmed && a){
       pushUndo(d.snap);
+      noteTutorialTrash(Object.keys(d.deleteSet).map(Number));
       atoms=atoms.filter(function(x){ return !d.deleteSet[x.id]; });
       bonds=bonds.filter(function(b){ return !d.deleteSet[b.a]&&!d.deleteSet[b.b]; });
       selected=null; syncAtomEls(); tone(300,.1,"triangle",.07); buzz(16);
@@ -3063,7 +3979,7 @@ function viewAway(){
 var fitBtnEl=document.getElementById("fitBtn");
 function updateFitBtn(){
   if(!fitBtnEl) return;
-  var away=viewAway() && !clearBarShown && !(tutorialActive&&tutorialCompleted);
+  var away=viewAway() && !clearBarShown;
   fitBtnEl.classList.toggle("away", !away);
   fitBtnEl.disabled=!away;
   fitBtnEl.setAttribute("aria-hidden", away?"false":"true");
@@ -3073,7 +3989,7 @@ function updateFitBtn(){
    The hint shows the finished molecule as a structure diagram (every
    atom, hydrogens included, with bond orders) plus one line of advice.
    It is a sheet to peek at and close, not an overlay to build on. */
-var MODEL_FILL={C:"#2b343b",H:"#eef3f4",O:"#d92c1e",N:"#245fc0",Cl:"#27a83a"};
+var MODEL_FILL={C:"#2b343b",H:"#eef3f4",O:"#d92c1e",N:"#245fc0",Cl:"#27a83a",S:"#e3b008",P:"#e06a00",F:"#14967a"};
 function modelPositions(lv){
   var pos=lv.graph.nodes.map(function(n,i){
     return i<lv.heavy.length ? {x:n.x,y:n.y} : null;
@@ -3136,7 +4052,7 @@ function renderModel(){
           '<text x="'+q.x+'" y="'+q.y+'" text-anchor="middle" dy="0.36em" '+
           'font-size="'+(n.el==="H"?5.2:(n.el.length>1?6.2:7.6))+'" font-weight="900" '+
           'font-family="Zen Maru Gothic,sans-serif" fill="'+
-          (n.el==="H"?"#33424a":"#ffffff")+'">'+n.el+'</text>';
+          (EL_TEXT[n.el]||"#ffffff")+'">'+n.el+'</text>';
   });
   var svgEl=document.getElementById("modelSvg");
   svgEl.setAttribute("viewBox",minX+" "+minY+" "+(maxX-minX)+" "+(maxY-minY));
@@ -3145,14 +4061,20 @@ function renderModel(){
 
 
 /* ================= tutorial =================
-   Water, learned by doing, tools included: bond an H onto the O
-   (overlapping atoms bond on release), cut that bond with the
-   scissors, bond it again, then add the second H. A finger
-   demonstrates, one caption line, the next thing to touch glows.
-   The layer never blocks the board or the dock, so hint / trash /
-   undo / clear stay usable throughout; wrong moves never trap
-   because the stage is re-derived from the board every frame —
-   undo / trash / clear just move the guide back a step. */
+   Pieces that never complete a molecule (C x2 + H x1 in a sandbox
+   level), so the hands can be learned without a right answer:
+   pull a yellow hand to the other C's yellow hand (the basic move),
+   bond H straight from the tray onto a C, tap the scissors on and
+   tap the C-H bond to cut it (one cut and the scissors switch
+   themselves off), put the cut-off hydrogen in the trash, pull a
+   free hand to make the C-C bond double, then undo.
+   A finger demonstrates each move — pulling hand to hand, carrying
+   for drags, tapping in place for buttons and the bond — with one
+   short caption line. The layer never blocks the board or the dock,
+   and the stage is re-derived from the board every frame, so wrong
+   moves, undo, trash and clear just move the guide back a step.
+   Nothing here is registered in the dex; the first real clear stays
+   the player's. */
 var tutLayer=document.getElementById("tutorialLayer");
 var tutCaption=document.getElementById("tutCaption");
 var tutText=document.getElementById("tutText");
@@ -3163,6 +4085,7 @@ var tutSourceRing=document.getElementById("tutSourceRing");
 var tutTargetRing=document.getElementById("tutTargetRing");
 function hideTutorialLayer(){
   tutLayer.classList.remove("show");
+  boardWrap.classList.remove("tutTrash");
   document.querySelectorAll(".tutGlow").forEach(function(b){
     b.classList.remove("tutGlow");
   });
@@ -3170,15 +4093,27 @@ function hideTutorialLayer(){
 }
 function startTutorial(replay){
   tutorialReturnIdx=replay?levelIdx:0;
-  tutorialActive=true; tutorialCompleted=false; tutLastKey="";
-  tutStage=0; tutOhAfterCut=0;
+  tutorialActive=true; tutLastKey="";
+  tutStage=0;
+  tutCutDone=false; tutTrashDone=false; tutUndoDone=false;
+  tutCelebrated=false;
+  tutSandbox={
+    name:"あそび方", hint:"黄色い手を引っぱろう",
+    counts:{C:2,H:1},
+    heavy:[["C",36,50],["C",64,50],["H",50,24]],
+    bonds:[[0,1,1],[0,2,1]],
+    graph:{nodes:[{el:"C",x:36,y:50},{el:"C",x:64,y:50},{el:"H",x:50,y:24}],
+           bonds:[{a:0,b:1,order:1},{a:0,b:2,order:1}]},
+    bondLen:98, rScale:1, initZoom:1
+  };
   tutorialLoading=true;
-  loadLevel(WATER_IDX);
+  loadLevel(tutorialReturnIdx);
   tutorialLoading=false;
-  /* the O is already waiting in the middle; the H's are the lesson */
+  /* two carbons waiting apart; the H stays in the tray for step 2 */
   var size=boardSize();
   var cx=(size.w/2-view.tx)/view.k, cy=((size.h+110)/2-view.ty)/view.k;
-  spawnAtom("O",cx,cy);
+  spawnAtom("C",cx-level().bondLen*0.95,cy);
+  spawnAtom("C",cx+level().bondLen*0.95,cy);
   selected=null; undoStack=[];
   tutLayer.classList.add("show");
   tutCycleStart=Date.now();
@@ -3186,60 +4121,135 @@ function startTutorial(replay){
   tone(660,.08,"triangle",.07);
 }
 function finishTutorial(){
-  tutorialActive=false; tutorialCompleted=false; tutorialDone=true;
+  tutorialActive=false; tutSandbox=null; tutorialDone=true;
   saveProgress(); hideTutorialLayer();
   loadLevel(tutorialReturnIdx);
   tone(660,.08,"triangle",.07);
 }
-function tutOhBonds(){
-  return bonds.filter(function(b){
-    var A=atomById(b.a), B=atomById(b.b);
-    return A&&B&&((A.el==="O"&&B.el==="H")||(A.el==="H"&&B.el==="O"));
+function tutBondBetween(el1,el2){
+  for(var i=0;i<bonds.length;i++){
+    var A=atomById(bonds[i].a), B=atomById(bonds[i].b);
+    if(A&&B&&((A.el===el1&&B.el===el2)||(A.el===el2&&B.el===el1)))
+      return bonds[i];
+  }
+  return null;
+}
+var TUT_SCISSORS_BG="radial-gradient(circle at 34% 30%,#ff8a7a,#c63a2e 74%)";
+/* the trash lesson counts when the cut-off hydrogen alone goes in,
+   by dragging it there or by selecting it and tapping the bin */
+function noteTutorialTrash(deletedIds){
+  if(!tutorialActive || tutStage!==3) return;
+  var hasH=false, hasC=false;
+  deletedIds.forEach(function(id){
+    var a=atomById(id);
+    if(a && a.el==="H") hasH=true;
+    if(a && a.el==="C") hasC=true;
   });
+  if(hasH && !hasC){ tutTrashDone=true; tutLastKey=""; }
 }
 function tutorialStep(){
-  var O=null, looseH=null;
-  atoms.forEach(function(a){
-    if(a.el==="O"&&!O) O=a;
-    if(a.el==="H"&&usedHands(a.id)===0&&!looseH) looseH=a;
-  });
-  var ohBonds=tutOhBonds(), oh=ohBonds.length;
-  /* stage transitions, re-derived from the board: bonding moves to the
-     scissors step, losing the bond some other way (undo / trash /
-     clear / pull) moves back, and bonding past the post-cut count
-     moves on. The cut itself is recorded in swipeWeakenBond. */
-  if(tutStage===0 && oh>=1) tutStage=1;
-  else if(tutStage===1 && oh===0) tutStage=0;
-  else if(tutStage===2){
-    if(oh>tutOhAfterCut) tutStage=3;
-    else if(oh<tutOhAfterCut) tutOhAfterCut=oh;
+  var cs=atoms.filter(function(a){ return a.el==="C"; });
+  var hs=atoms.filter(function(a){ return a.el==="H"; });
+  var cc=tutBondBetween("C","C"), ch=tutBondBetween("C","H");
+  /* stage from the board + flags, in lesson order: losing a bond some
+     other way (undo / trash / pull) walks the guide back, never traps
+     it. The double bond is read off the board itself, so weakening it
+     at the undo stage walks back to making it again. */
+  if(tutUndoDone) tutStage=6;
+  else if(!cc) tutStage=0;
+  else if(!tutCutDone && !ch) tutStage=1;
+  else if(!tutCutDone) tutStage=2;
+  else if(ch && !tutTrashDone) tutStage=2; /* re-bonded: cut it again */
+  else if(!tutTrashDone && hs.length) tutStage=3;
+  else{
+    tutTrashDone=true; /* the hydrogen is gone: it went in the trash */
+    tutStage=cc.order>=2 ? 5 : 4;
   }
-  else if(tutStage===3 && oh===0){ tutStage=2; tutOhAfterCut=0; }
-  var dots=["●○○○","○●○○","○○●○","○○○●"][tutStage];
-  if(tutorialCompleted||(oh>=2&&tutStage>=2))
-    return {key:"done", text:"水、できた！", dots:"●●●●", done:true};
-  if(!O)
-    return {key:"o"+tutStage, text:"Oを真ん中に置こう", dots:dots,
-            srcEl:"O", targetCenter:true};
+  var dots=["●○○○○○","○●○○○○","○○●○○○","○○○●○○","○○○○●○","○○○○○●"][tutStage];
+  if(tutStage===6){
+    if(!tutCelebrated){
+      tutCelebrated=true;
+      sndClear(); buzz([24,40,24]);
+      if(atoms.length){
+        var mx=atoms.reduce(function(s,a){return s+a.x;},0)/atoms.length;
+        var my=atoms.reduce(function(s,a){return s+a.y;},0)/atoms.length;
+        fxPulses.push({x:mx, y:my, t0:Date.now()+120, maxR:170, color:"#ffd34d"});
+      }
+    }
+    return {key:"done", text:"できた！", dots:"●●●●●●", done:true};
+  }
+  if(cs.length<2)
+    return {key:"needC"+cs.length, text:"Cを置こう", dots:dots,
+            srcEl:"C", targetCenter:true};
+  /* the yellow hand tip of one atom that reaches nearest the other */
+  function tipNear(atom, other){
+    var tip=null, tipD=1e9;
+    stubTips.forEach(function(t){
+      if(t.atomId!==atom.id) return;
+      var d=Math.hypot(t.x-other.x,t.y-other.y);
+      if(d<tipD){ tipD=d; tip=t; }
+    });
+    return tip;
+  }
+  var handBall={ballText:"手", ballColor:"#2a1c00",
+    ballBg:"radial-gradient(circle at 34% 30%,#ffd34d,#e79a12 74%)"};
+  if(tutStage===0){
+    /* the basic move: pull one C's yellow hand to the other C's
+       yellow hand — the finger starts on a hand tip, not on the atom */
+    var srcC=cs[0].x<=cs[1].x?cs[0]:cs[1];
+    var tgtC=srcC===cs[0]?cs[1]:cs[0];
+    var srcTip=tipNear(srcC,tgtC), tgtTip=tipNear(tgtC,srcC);
+    var step0={key:"hands-"+srcC.id+"-"+tgtC.id,
+               text:"手を引っぱって、相手の手へ", dots:dots,
+               ballText:handBall.ballText, ballColor:handBall.ballColor,
+               ballBg:handBall.ballBg};
+    if(srcTip) step0.srcWorld={x:srcTip.x, y:srcTip.y};
+    else step0.srcAtom=srcC;
+    if(tgtTip) step0.targetWorld={x:tgtTip.x, y:tgtTip.y};
+    else step0.targetAtom=tgtC;
+    return step0;
+  }
   if(tutStage===1){
-    /* scissors lesson: first point at the scissors button, then,
-       once it is on, at the bond itself */
-    var b=ohBonds[0];
-    return {key:"cut"+(cutMode?"-tap":"-btn")+"-"+b.id,
-            text:cutMode?"結合をタップして切ろう":"ハサミで結合を切ろう",
-            dots:dots, ballText:"✂",
-            ballBg:"radial-gradient(circle at 34% 30%,#ff8a7a,#c63a2e 74%)",
-            srcBtnId:cutMode?null:"cutBtn",
-            glowBtnId:cutMode?null:"cutBtn",
-            targetBond:b};
+    var base={key:"h", text:"HをCに重ねて離す", dots:dots,
+              targetAtom:cs[0]};
+    if(hs.length){ base.srcAtom=hs[0]; base.srcEl="H"; base.key+="loose"+hs[0].id; }
+    else base.srcEl="H"; /* straight from the tray */
+    return base;
   }
-  var base={key:"h"+tutStage+"-"+oh,
-            text:tutStage===2?"もう一度、HをOに重ねて離す"
-                 :oh>=1?"もう1個、HをOに重ねて離す":"HをOに重ねて離す",
-            dots:dots, targetAtom:O};
-  if(looseH){ base.srcAtom=looseH; base.srcEl="H"; base.key+="-loose"+looseH.id; }
-  else base.srcEl="H";
-  return base;
+  if(tutStage===2){
+    if(!cutMode)
+      return {key:"cut-on", text:"ハサミをタップ", dots:dots, tap:true,
+              srcBtnId:"cutBtn", glowBtnId:"cutBtn",
+              ballText:"✂", ballBg:TUT_SCISSORS_BG};
+    /* one tap on the bond cuts it and the scissors switch themselves
+       off — there is no "tap to switch off" step after this */
+    return {key:"cut-bond"+(ch?ch.id:""), text:"C−Hの結合をタップ",
+            dots:dots, tap:true, targetBond:ch,
+            ballText:"✂", ballBg:TUT_SCISSORS_BG};
+  }
+  if(tutStage===3){
+    /* the cut-off hydrogen, loose on the board, goes in the trash */
+    return {key:"trash-"+hs[0].id, text:"水素をゴミ箱へ", dots:dots,
+            srcAtom:hs[0], srcEl:"H", targetTrash:true};
+  }
+  if(tutStage===4){
+    /* pull a free hand of one C onto the other C: the finger starts
+       on the yellow hand tip nearest the partner */
+    var fromC=cs[0], toC=cs[1];
+    var tip=tipNear(fromC,toC);
+    var step={key:"double-"+fromC.id+"-"+toC.id,
+              text:"余った手を、もう一方のCへ", dots:dots,
+              targetAtom:toC, ballText:handBall.ballText,
+              ballColor:handBall.ballColor, ballBg:handBall.ballBg};
+    if(tip) step.srcWorld={x:tip.x, y:tip.y};
+    else step.srcAtom=fromC;
+    return step;
+  }
+  /* tutStage===5 */
+  return {key:"undo", text:"戻すをタップ", dots:dots, tap:true,
+          srcBtnId:"undoBtn", glowBtnId:"undoBtn",
+          ballText:"↩",
+          ballBg:"radial-gradient(circle at 34% 30%,#7fe3d0,#0f7a6d 74%)"};
 }
 function tutScreenPoint(a){
   var r=boardWrap.getBoundingClientRect();
@@ -3259,16 +4269,22 @@ function updateTutorialVisual(now){
     tutCaption.classList.toggle("done",!!step.done);
     document.querySelectorAll(".pal").forEach(function(b){
       b.classList.toggle("tutGlow",
-        !step.done && !step.srcAtom && b.dataset.el===step.srcEl);
+        !step.done && !step.srcAtom && !step.srcWorld && b.dataset.el===step.srcEl);
     });
-    var cutBtnEl=document.getElementById("cutBtn");
-    if(cutBtnEl) cutBtnEl.classList.toggle("tutGlow", step.glowBtnId==="cutBtn");
+    document.querySelectorAll(".act").forEach(function(b){
+      b.classList.toggle("tutGlow", b.id===step.glowBtnId);
+    });
     var ballText=step.ballText||step.srcEl;
     if(ballText){
       tutBall.textContent=ballText;
       tutBall.style.background=step.ballBg||GHOST_BG[step.srcEl];
-      tutBall.style.color=(step.srcEl==="H"&&!step.ballText)?"#33424a":"#fff";
+      tutBall.style.color=step.ballColor||
+        ((step.srcEl==="H"&&!step.ballText)?"#33424a":"#fff");
     }
+  }
+  boardWrap.classList.toggle("tutTrash", !!step.targetTrash);
+  if(step.targetTrash && fitBtnEl){
+    fitBtnEl.classList.add("away"); fitBtnEl.disabled=true;
   }
   var busy=!!(drag||pinch||paletteDrag);
   if(step.done||busy){
@@ -3283,11 +4299,23 @@ function updateTutorialVisual(now){
   else if(step.targetBond){
     var be=bondScreenEnds(step.targetBond);
     if(be) tgt={x:(be.x1+be.x2)/2, y:(be.y1+be.y2)/2};
+  }else if(step.targetWorld){
+    var twr=boardWrap.getBoundingClientRect();
+    tgt={x:step.targetWorld.x*view.k+view.tx+twr.left,
+         y:step.targetWorld.y*view.k+view.ty+twr.top};
+  }else if(step.targetTrash){
+    var trr=document.getElementById("trash").getBoundingClientRect();
+    tgt={x:trr.left+trr.width/2, y:trr.top+trr.height/2};
   }else{
     var r=boardWrap.getBoundingClientRect();
     tgt={x:r.left+r.width/2, y:r.top+(r.height+110)/2};
   }
-  if(step.srcAtom) src=tutScreenPoint(step.srcAtom);
+  if(step.srcWorld){
+    var wr=boardWrap.getBoundingClientRect();
+    src={x:step.srcWorld.x*view.k+view.tx+wr.left,
+         y:step.srcWorld.y*view.k+view.ty+wr.top};
+  }
+  else if(step.srcAtom) src=tutScreenPoint(step.srcAtom);
   else if(step.srcBtnId){
     var sbtn=document.getElementById(step.srcBtnId);
     if(sbtn){ var sbr=sbtn.getBoundingClientRect();
@@ -3298,9 +4326,11 @@ function updateTutorialVisual(now){
       src={x:br.left+br.width/2, y:br.top+br.height/2}; }
   }else src=tgt; /* scissors already on: the finger taps the bond itself */
   if(!src||!tgt){ tutFinger.style.opacity="0"; return; }
-  /* source ring for a loose atom on the board (tray source glows instead) */
-  if(step.srcAtom){
-    var sr=(radius(step.srcAtom)*view.k+13)*2;
+  if(step.tap && step.srcBtnId) tgt=src;
+  /* source ring for a loose atom or a yellow hand tip on the board
+     (a tray source glows instead) */
+  if(step.srcAtom || step.srcWorld){
+    var sr=step.srcAtom ? (radius(step.srcAtom)*view.k+13)*2 : 46;
     tutSourceRing.style.width=sr+"px"; tutSourceRing.style.height=sr+"px";
     tutSourceRing.style.transform="translate("+(src.x-sr/2)+"px,"+(src.y-sr/2)+"px)";
     tutSourceRing.style.opacity=String(0.65+0.3*Math.sin(now/420));
@@ -3311,6 +4341,19 @@ function updateTutorialVisual(now){
     tutFinger.style.transform="translate("+src.x+"px,"+src.y+"px)";
     tutFinger.style.opacity="0.95";
     tutTargetRing.style.opacity="0";
+    return;
+  }
+  if(step.tap){
+    /* tap in place: the finger presses down and lifts, twice a cycle,
+       never dragging the button or the scissors across the screen */
+    var p=((now-tutCycleStart)%1400)/1400;
+    var press=p<0.28 ? Math.sin(p/0.28*Math.PI) : 0;
+    tutFinger.style.transform="translate("+tgt.x+"px,"+tgt.y+"px) scale("+(1-0.2*press)+")";
+    tutFinger.style.opacity="0.95";
+    var tr2=((step.targetBond?34:30)+11)*2;
+    tutTargetRing.style.width=tr2+"px"; tutTargetRing.style.height=tr2+"px";
+    tutTargetRing.style.transform="translate("+(tgt.x-tr2/2)+"px,"+(tgt.y-tr2/2)+"px)";
+    tutTargetRing.style.opacity=String(0.45+0.5*press);
     return;
   }
   /* 2.8s loop: appear on the source, carry it onto the target, hold
@@ -3325,16 +4368,20 @@ function updateTutorialVisual(now){
   else{ x=tgt.x; y=tgt.y; op=1-(t-0.86)/0.14; }
   tutFinger.style.transform="translate("+x+"px,"+y+"px) scale("+scale+")";
   tutFinger.style.opacity=String(op);
-  if(hold&&(step.targetAtom||step.targetBond)){
-    var tr=((step.targetAtom?radius(step.targetAtom)*view.k:34)+11)*2;
+  if(hold&&(step.targetAtom||step.targetBond||step.targetWorld||step.targetTrash)){
+    var holdR=step.targetAtom ? radius(step.targetAtom)*view.k+11
+            : step.targetTrash ? 42
+            : step.targetWorld ? 24 : 45;
+    var tr=holdR*2;
     tutTargetRing.style.width=tr+"px"; tutTargetRing.style.height=tr+"px";
     tutTargetRing.style.transform="translate("+(tgt.x-tr/2)+"px,"+(tgt.y-tr/2)+"px)";
     tutTargetRing.style.opacity="0.95";
   }else tutTargetRing.style.opacity="0";
 }
 
+
 /* ================= dex (collection) =================
-   Every cleared molecule is registered on a shelf: all 22 stages in a
+   Every cleared molecule is registered on a shelf: every stage in a
    grid, collected ones as their real 3D shape, the rest as a dark
    silhouette with a ?. Tapping a card opens it big and rotatable
    (the same opt3 coordinates and trackball as the completion scene).
@@ -3346,7 +4393,9 @@ function saveProgress(){
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       cleared:Object.keys(cleared).map(function(i){ return LEVELS[i].name; }),
       ringUsed:ringUsed, tutorialDone:tutorialDone,
-      doubleBondGuideShown:doubleBondGuideShown
+      doubleBondGuideShown:doubleBondGuideShown,
+      achievements:Object.keys(achievements),
+      hintCleared:Object.keys(hintCleared)
     }));
   }catch(e){}
 }
@@ -3363,10 +4412,28 @@ function loadProgress(){
     if(data) ringUsed=!!data.ringUsed;
     if(data) tutorialDone=!!data.tutorialDone;
     if(data) doubleBondGuideShown=!!data.doubleBondGuideShown;
+    if(data && data.achievements && data.achievements.length){
+      ACHIEVEMENTS.forEach(function(a){
+        if(data.achievements.indexOf(a.id)>=0) achievements[a.id]=true;
+      });
+    }
+    if(data && data.hintCleared && data.hintCleared.length){
+      LEVELS.forEach(function(lv){
+        if(data.hintCleared.indexOf(lv.name)>=0) hintCleared[lv.name]=true;
+      });
+    }
     /* already past the oxygen stage: the guide has nothing to teach */
     if(OXYGEN_IDX>=0 && cleared[OXYGEN_IDX]) doubleBondGuideShown=true;
     if(Object.keys(cleared).length) tutorialDone=true; /* already playing */
     ringAnnounced=ringUnlocked();
+    /* achievements the existing shelf already proves unlock quietly,
+       with no toast on arrival; hint use and accidents cannot be
+       reconstructed from the shelf, so those start from now */
+    var retro=eligibleAchievements().filter(function(id){ return !achievements[id]; });
+    if(retro.length){
+      retro.forEach(function(id){ achievements[id]=true; });
+      saveProgress();
+    }
   }catch(e){}
 }
 function dexModels(lv){
@@ -3377,7 +4444,7 @@ function dexModels(lv){
 }
 /* ball-and-stick SVG for one level's real shape, painter-sorted by depth.
    silhouette=true draws the not-yet-made shape as a dark shadow. */
-function dexMoleculeInner(lv, q, W, H, silhouette, gradPrefix, maxS){
+function dexMoleculeInner(lv, q, W, H, silhouette, gradPrefix, maxS, aromState){
   if(!lv.opt3 || lv.opt3.length!==lv.graph.nodes.length) return "";
   var models=dexModels(lv);
   var pts=models.map(function(m){
@@ -3405,10 +4472,15 @@ function dexMoleculeInner(lv, q, W, H, silhouette, gradPrefix, maxS){
     items.push({z:(pts[b.a].z+pts[b.b].z)/2, bond:b});
   });
   lv.graph.nodes.forEach(function(n,i){ items.push({z:pts[i].z, atom:i}); });
-  /* collected benzene rings keep their circle in the dex, too */
-  if(lv.ring3 && !silhouette){
-    var ringGeom=ringCircleGeom(models, lv.ring3);
-    if(ringGeom) items.push({z:rotVec(q,ringGeom.cen)[2], ring:ringGeom});
+  /* collected benzene rings keep their circle in the dex, too; the big
+     view replays the swapping-then-spinning show, the shelf cards rest
+     in the quiet final state */
+  var arom=(!silhouette && ringsOf(lv).length) ? (aromState || AROM_DONE) : null;
+  if(arom && arom.circle>0.003){
+    ringsOf(lv).forEach(function(ring){
+      var ringGeom=ringCircleGeom(models, ring);
+      if(ringGeom) items.push({z:rotVec(q,ringGeom.cen)[2], ring:ringGeom});
+    });
   }
   items.sort(function(p1,p2){ return p1.z-p2.z; });
   var offU=Math.max(1.5, Math.min(5, S*0.055));
@@ -3420,26 +4492,32 @@ function dexMoleculeInner(lv, q, W, H, silhouette, gradPrefix, maxS){
       var ux=dx/d, uy=dy/d, px=-uy, py=ux;
       var tA=rad(b.a)*0.82, tB=rad(b.b)*0.82;
       var x1=A.sx+ux*tA, y1=A.sy+uy*tA, x2=B.sx-ux*tB, y2=B.sy-uy*tB;
-      var offs=b.order===1?[0]:(b.order===2?[-offU,offU]:[-offU*1.5,0,offU*1.5]);
-      var w=b.order===1?Math.max(2.4,Math.min(9,S*0.095))
-                        :Math.max(1.8,Math.min(6,S*0.062));
+      var wSingle=Math.max(2.4,Math.min(9,S*0.095));
+      var wDouble=Math.max(1.8,Math.min(6,S*0.062));
+      var ab=arom?aromaticBond(arom, aromParityOf(lv,b.a,b.b)):null;
+      var offs,w;
+      if(ab){
+        offs=ab.double?[-offU*ab.offMul,offU*ab.offMul]:[0];
+        w=ab.double?wDouble+(wSingle-wDouble)*ab.merge:wSingle;
+      }else{
+        offs=b.order===1?[0]:(b.order===2?[-offU,offU]:[-offU*1.5,0,offU*1.5]);
+        w=b.order===1?wSingle:wDouble;
+      }
       var depthT=Math.max(0,Math.min(1,0.5+it.z*0.24));
       var col=silhouette?"#0a1a22":lerpCol([96,120,132],[232,242,245],depthT);
+      if(ab && ab.flash>0)
+        col=lerpCol(col.match(/\d+/g).map(Number),[255,176,46],ab.flash*0.85);
       offs.forEach(function(o){
         html+='<line stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round" x1="'+
               (x1+px*o)+'" y1="'+(y1+py*o)+'" x2="'+(x2+px*o)+'" y2="'+(y2+py*o)+'"/>';
       });
     }else if(it.ring){
-      var rd=ringCirclePath(it.ring, function(m){
+      var rw=Math.max(1.8, Math.min(4, S*0.06));
+      html+=ringCircleSVG(it.ring, function(m){
         var v=rotVec(q,m);
         var persp=PERSP_F/(PERSP_F-v[2]);
-        return {x:W/2+v[0]*persp*S, y:H/2-v[1]*persp*S};
-      });
-      var rw=Math.max(1.8, Math.min(4, S*0.06));
-      html+='<path d="'+rd+'" fill="none" stroke="rgba(255,176,46,.28)" stroke-width="'+
-            (rw*2.2)+'" stroke-linejoin="round"/>'+
-            '<path d="'+rd+'" fill="none" stroke="#ffd34d" stroke-width="'+rw+
-            '" stroke-linejoin="round"/>';
+        return {x:W/2+v[0]*persp*S, y:H/2-v[1]*persp*S, z:v[2], p:persp};
+      }, arom, rw, Math.max(2.2, Math.min(5.2, S*0.07)));
     }else{
       var i=it.atom, el=lv.graph.nodes[i].el, p=pts[i], r=rad(i);
       var fill=silhouette?"#0a1a22":(gradPrefix?"url(#"+gradPrefix+el+")":MODEL_FILL[el]);
@@ -3457,7 +4535,7 @@ function dexMoleculeInner(lv, q, W, H, silhouette, gradPrefix, maxS){
           html+='<text text-anchor="middle" dy="0.36em" font-size="'+
                 (r*(el==="H"?1.0:el.length>1?0.62:0.92))+
                 '" font-family="Zen Maru Gothic,sans-serif" font-weight="900" fill="'+
-                (el==="H"?"#33424a":"#ffffff")+'">'+el+'</text>';
+                (EL_TEXT[el]||"#ffffff")+'">'+el+'</text>';
       }
       html+='</g>';
     }
@@ -3468,19 +4546,26 @@ function renderDex(){
   var done=Object.keys(cleared).length;
   document.getElementById("dexCount").textContent=done+" / "+LEVELS.length;
   var html="";
-  LEVELS.forEach(function(lv,i){
-    var got=!!cleared[i];
-    html+='<button type="button" class="dexCard'+(got?" got":"")+'" data-i="'+i+
-      '" aria-label="'+(got?lv.name+"。大きく見る":"まだ作っていないお題"+(i+1))+'">'+
-      '<span class="dexNo">'+(i+1)+'</span>'+
-      (got?'<span class="dexCheck" aria-hidden="true">✓</span>'
-          :'<span class="dexQ maru" aria-hidden="true">?</span>')+
-      '<svg viewBox="0 0 120 92" aria-hidden="true">'+
-      dexMoleculeInner(lv, qFromEuler(lv.view3[0],lv.view3[1]), 120, 92, !got, null, 64)+
-      '</svg>'+
-      '<span class="dexName maru">'+(got?lv.name:"？？？")+'</span>'+
-      '<span class="dexFormula">'+formulaHTML(lv.counts)+'</span>'+
-      '</button>';
+  CHAPTERS.forEach(function(ch,ci){
+    html+='<div class="dexChapHead"><span class="dexChapNo">CHAPTER '+(ci+1)+'</span>'+
+      '<span class="dexChapTitle maru">'+ch.title+'</span>'+
+      '<span class="dexChapNum">'+chapterClearedCount(ci)+" / "+ch.count+"</span></div>";
+    for(var k=0;k<ch.count;k++){
+      var i=chapterStart[ci]+k, lv=LEVELS[i], got=!!cleared[i];
+      html+='<button type="button" class="dexCard'+(got?" got":"")+
+        (lv.name.length>8?" longName":"")+'" data-i="'+i+
+        '" aria-label="'+(got?lv.name+"。大きく見る":"まだ作っていないお題"+(i+1))+'">'+
+        '<span class="dexNo">'+(i+1)+'</span>'+
+        (got?'<span class="dexCheck" aria-hidden="true">✓</span>'
+            :'<span class="dexQ maru" aria-hidden="true">?</span>')+
+        '<svg viewBox="0 0 120 92" aria-hidden="true">'+
+        dexMoleculeInner(lv, qFromEuler(lv.view3[0],lv.view3[1]), 120, 92, !got, null, 64)+
+        '</svg>'+
+        '<span class="dexName maru'+(lv.name.length>8?" longName":"")+'">'+
+          (got?lv.name:"？？？")+'</span>'+
+        '<span class="dexFormula">'+formulaHTML(lv.counts)+'</span>'+
+        '</button>';
+    }
   });
   document.getElementById("dexGrid").innerHTML=html;
 }
@@ -3490,21 +4575,32 @@ function openDex(){
   tone(740,.07,"triangle",.07);
 }
 function closeDex(){
+  document.getElementById("chapOverlay").classList.remove("show");
+  document.getElementById("achOverlay").classList.remove("show");
   document.getElementById("dexOverlay").classList.remove("show");
   document.getElementById("dexDetail").classList.remove("show");
   dexDetailIdx=-1; dexDrag=null;
+  stopDexAromatic();
 }
 var dexDetailIdx=-1, dexQ=[1,0,0,0], dexVel={x:0,y:0}, dexDrag=null;
+var dexAromaticAt=0;
+function stopDexAromatic(){
+  dexAromaticAt=0;
+  clearTimers(dexAromaticTimers);
+}
 function renderDexDetail(){
   if(dexDetailIdx<0) return;
   var lv=LEVELS[dexDetailIdx];
   document.getElementById("dexStageG").innerHTML=
-    dexMoleculeInner(lv, dexQ, 400, 400, !cleared[dexDetailIdx], "dg", 150);
+    dexMoleculeInner(lv, dexQ, 400, 400, !cleared[dexDetailIdx], "dg", 150,
+      dexAromaticAt?aromaticState(dexAromaticAt):null);
 }
 function openDexDetail(i){
   dexDetailIdx=i;
   var lv=LEVELS[i], got=!!cleared[i];
-  document.getElementById("dexDetailName").textContent=got?lv.name:"？？？";
+  var dexDetailNameEl=document.getElementById("dexDetailName");
+  dexDetailNameEl.textContent=got?lv.name:"？？？";
+  dexDetailNameEl.classList.toggle("longName", got && lv.name.length>8);
   document.getElementById("dexDetailFormula").innerHTML=formulaHTML(lv.counts);
   document.getElementById("dexDetailFact").textContent=got?lv.fact:"";
   document.getElementById("dexDetailQ").style.display=got?"none":"block";
@@ -3514,9 +4610,165 @@ function openDexDetail(i){
   try{ reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
   dexVel=reduce?{x:0,y:0}:{x:0.0012,y:0.0125};
   if(reduce) dexQ=qFromEuler(lv.view3[0],lv.view3[1]);
+  /* a collected benzene ring replays its show as the card opens */
+  stopDexAromatic();
+  if(got && ringsOf(lv).length){
+    if(reduce){
+      dexAromaticAt=Date.now()-AROM_TOTAL-1000;
+    }else{
+      dexAromaticAt=Date.now()+220;
+      scheduleAromaticSounds(dexAromaticTimers, 220, function(){
+        return dexDetailIdx>=0;
+      });
+    }
+  }
   renderDexDetail();
   document.getElementById("dexDetail").classList.add("show");
   tone(660,.07,"triangle",.07);
+}
+/* ================= chapters ================= */
+function firstUnclearedInChapter(ci){
+  for(var i=chapterStart[ci];i<chapterStart[ci]+CHAPTERS[ci].count;i++)
+    if(!cleared[i]) return i;
+  return chapterStart[ci];
+}
+function renderChapters(){
+  document.getElementById("chapCount").textContent=
+    Object.keys(cleared).length+" / "+LEVELS.length;
+  document.getElementById("chapList").innerHTML=CHAPTERS.map(function(ch,ci){
+    var done=chapterClearedCount(ci), full=done===ch.count;
+    return '<button type="button" class="chapCard'+(full?" done":"")+
+      (ci===chapterOf(levelIdx)?" now":"")+'" data-ch="'+ci+
+      '" aria-label="Chapter '+(ci+1)+" "+ch.title+"。"+done+"/"+ch.count+'クリア">'+
+      '<span class="chapTop"><span class="chapNo">CHAPTER '+(ci+1)+'</span>'+
+      '<span class="chapTitle maru">'+ch.title+'</span>'+
+      '<span class="chapNum">'+(full?'<span class="chapCheck" aria-hidden="true">✓</span> ':"")+
+      done+" / "+ch.count+"</span></span>"+
+      '<span class="chapSub">'+ch.sub+"</span>"+
+      '<span class="chapBar" aria-hidden="true"><i style="width:'+
+        Math.round(done/ch.count*100)+'%"></i></span>'+
+      "</button>";
+  }).join("");
+}
+function openChapters(){
+  closeDex();
+  renderChapters();
+  document.getElementById("chapOverlay").classList.add("show");
+  tone(740,.07,"triangle",.07);
+}
+function closeChapters(){
+  document.getElementById("chapOverlay").classList.remove("show");
+}
+var chapClearIdx=-1;
+function showChapterClear(ci){
+  chapClearIdx=ci;
+  var ch=CHAPTERS[ci];
+  document.getElementById("chapClearKicker").textContent="CHAPTER "+(ci+1)+" クリア";
+  document.getElementById("chapClearTitle").textContent=ch.title;
+  document.getElementById("chapClearNote").textContent=ch.note;
+  var achName=ACHIEVEMENTS.filter(function(a){ return a.id===ch.ach; })[0].name;
+  var achText="実績「"+achName+"」解除";
+  if(Object.keys(cleared).length===LEVELS.length)
+    achText+="・「分子コレクター」解除";
+  document.getElementById("chapClearAch").textContent=achText;
+  document.getElementById("chapClearNextBtn").style.display=
+    ci<CHAPTERS.length-1 ? "" : "none";
+  document.getElementById("chapClearOverlay").classList.add("show");
+  tone(1047,.18,"triangle",.09); tone(1319,.24,"triangle",.08,.12); buzz([16,40,16]);
+}
+function hideChapterClear(){
+  document.getElementById("chapClearOverlay").classList.remove("show");
+  chapClearIdx=-1;
+}
+
+/* ================= achievements (化学者の足跡) ================= */
+function formulaKey(counts){
+  return Object.keys(counts).sort().map(function(e){
+    return e+counts[e];
+  }).join("|");
+}
+function levelIdxByName(name){
+  for(var i=0;i<LEVELS.length;i++) if(LEVELS[i].name===name) return i;
+  return -1;
+}
+/* everything the current shelf + records already prove; discovery is
+   an event, not a state, so it is unlocked where it happens */
+function eligibleAchievements(){
+  var ids=[], byFormula={};
+  LEVELS.forEach(function(lv,i){
+    if(!cleared[i]) return;
+    var k=formulaKey(lv.counts);
+    byFormula[k]=(byFormula[k]||0)+1;
+  });
+  if(cleared[levelIdxByName("水")]) ids.push("first-drop");
+  if(BENZENE_IDX>=0 && cleared[BENZENE_IDX]) ids.push("hexagon");
+  /* same materials, different world: two different molecules with one
+     formula on the shelf (ethanol and dimethyl ether, the xylenes...) */
+  if(Object.keys(byFormula).some(function(k){ return byFormula[k]>=2; }))
+    ids.push("isomer");
+  if(LEVELS.some(function(lv,i){
+       return cleared[i] && lv.graph.nodes.length>=10;
+     })) ids.push("architect");
+  if(LEVELS.some(function(lv,i){
+       return cleared[i] && lv.graph.nodes.length>=20;
+     })) ids.push("master-architect");
+  if(Object.keys(hintCleared).length>=1) ids.push("lookup");
+  if(cleared[levelIdxByName("カフェイン")]) ids.push("caffeine");
+  CHAPTERS.forEach(function(ch,ci){ if(chapterDone(ci)) ids.push(ch.ach); });
+  if(Object.keys(cleared).length===LEVELS.length) ids.push("collector");
+  return ids;
+}
+var achToastTimer=null, achToastDelayTimer=null;
+function unlockAchievements(ids, opts){
+  var fresh=ids.filter(function(id){ return !achievements[id]; });
+  if(!fresh.length) return;
+  fresh.forEach(function(id){ achievements[id]=true; });
+  saveProgress();
+  updateHUD();
+  clearTimeout(achToastDelayTimer);
+  achToastDelayTimer=setTimeout(function(){
+    showAchToast(fresh, opts && opts.belowDex);
+  }, (opts && opts.delay) || 0);
+}
+function showAchToast(ids, belowDex){
+  var toast=document.getElementById("achToast");
+  document.getElementById("achToastNames").innerHTML=ids.map(function(id){
+    var a=ACHIEVEMENTS.filter(function(x){ return x.id===id; })[0];
+    return '<div class="achToastRow"><span class="achToastIco">'+
+      achIcon(id)+'</span><span>'+a.name+'</span></div>';
+  }).join("");
+  toast.classList.toggle("belowDex", !!belowDex);
+  toast.classList.remove("show"); void toast.offsetWidth;
+  toast.classList.add("show");
+  var btn=document.getElementById("achBtn");
+  btn.classList.remove("new"); void btn.offsetWidth; btn.classList.add("new");
+  tone(1047,.18,"triangle",.09); tone(1319,.24,"triangle",.08,.1);
+  buzz([16,40,16]);
+  clearTimeout(achToastTimer);
+  achToastTimer=setTimeout(function(){
+    toast.classList.remove("show"); btn.classList.remove("new");
+  }, ids.length>1 ? 5200 : 4200);
+}
+function renderAchievements(){
+  var done=Object.keys(achievements).length;
+  document.getElementById("achCount").textContent=done+" / "+ACHIEVEMENTS.length;
+  document.getElementById("achList").innerHTML=ACHIEVEMENTS.map(function(a){
+    var got=!!achievements[a.id];
+    return '<div class="achCard'+(got?" got":"")+'">'+
+      '<span class="achMedal" aria-hidden="true">'+achIcon(a.id)+'</span>'+
+      '<div><div class="achName maru">'+(got?a.name:"？？？")+'</div>'+
+      '<div class="achDesc">'+(got?a.desc:"？？？？？？")+'</div></div>'+
+      (got?'<span class="achCheck" aria-hidden="true">✓</span>':"")+
+      '</div>';
+  }).join("");
+}
+function openAchievements(){
+  renderAchievements();
+  document.getElementById("achOverlay").classList.add("show");
+  tone(740,.07,"triangle",.07);
+}
+function closeAchievements(){
+  document.getElementById("achOverlay").classList.remove("show");
 }
 var dexToastTimer=null;
 function showDexToast(){
@@ -3532,7 +4784,32 @@ function showDexToast(){
     toast.classList.remove("show"); btn.classList.remove("new");
   },3000);
 }
+document.getElementById("chapBtn").addEventListener("click",openChapters);
+document.getElementById("chapCloseBtn").addEventListener("click",closeChapters);
+document.getElementById("chapList").addEventListener("click",function(e){
+  var card=e.target.closest?e.target.closest(".chapCard"):null;
+  if(!card) return;
+  closeChapters();
+  loadLevel(firstUnclearedInChapter(+card.dataset.ch));
+  tone(600,.07,"triangle",.06);
+});
+document.getElementById("chapClearCloseBtn").addEventListener("click",hideChapterClear);
+document.getElementById("chapClearListBtn").addEventListener("click",function(){
+  hideChapterClear(); openChapters();
+});
+document.getElementById("chapClearNextBtn").addEventListener("click",function(){
+  var ci=chapClearIdx; hideChapterClear();
+  if(ci>=0 && ci<CHAPTERS.length-1){
+    loadLevel(firstUnclearedInChapter(ci+1)); tone(600,.07,"triangle",.06);
+  }
+});
 document.getElementById("dexBtn").addEventListener("click",openDex);
+document.getElementById("achBtn").addEventListener("click",openAchievements);
+document.getElementById("dexAchBtn").addEventListener("click",openAchievements);
+document.getElementById("achCloseBtn").addEventListener("click",closeAchievements);
+document.getElementById("achToast").addEventListener("click",function(){
+  this.classList.remove("show"); openAchievements();
+});
 document.getElementById("clearDexBtn").addEventListener("click",openDex);
 document.getElementById("dexToast").addEventListener("click",function(){
   this.classList.remove("show"); openDex();
@@ -3541,7 +4818,7 @@ document.getElementById("dexCloseBtn").addEventListener("click",closeDex);
 document.getElementById("dexDetailCloseBtn").addEventListener("click",closeDex);
 document.getElementById("dexBackBtn").addEventListener("click",function(){
   document.getElementById("dexDetail").classList.remove("show");
-  dexDetailIdx=-1; dexDrag=null; renderDex();
+  dexDetailIdx=-1; dexDrag=null; stopDexAromatic(); renderDex();
 });
 document.getElementById("dexGrid").addEventListener("click",function(e){
   var card=e.target.closest?e.target.closest(".dexCard"):null;
@@ -3579,9 +4856,15 @@ document.getElementById("dexPlayBtn").addEventListener("click",function(){
 })();
 document.addEventListener("keydown",function(e){
   if(e.key!=="Escape") return;
-  if(dexDetailIdx>=0){
+  if(document.getElementById("chapClearOverlay").classList.contains("show")){
+    hideChapterClear();
+  }else if(document.getElementById("chapOverlay").classList.contains("show")){
+    closeChapters();
+  }else if(document.getElementById("achOverlay").classList.contains("show")){
+    closeAchievements();
+  }else if(dexDetailIdx>=0){
     document.getElementById("dexDetail").classList.remove("show");
-    dexDetailIdx=-1; dexDrag=null;
+    dexDetailIdx=-1; dexDrag=null; stopDexAromatic();
   }else if(document.getElementById("dexOverlay").classList.contains("show")){
     closeDex();
   }else{
@@ -3593,6 +4876,8 @@ document.addEventListener("keydown",function(e){
 document.getElementById("clearUndoBtn").addEventListener("click",function(){
   if(undoStack.length){ restore(undoStack.pop()); tone(440,.07,"triangle",.06); }
 });
+/* scissors: tap to switch on; one cut switches them off again
+   (tap again to cancel without cutting, never a drag) */
 document.getElementById("cutBtn").addEventListener("click",function(){
   setCutMode(!cutMode);
   tone(cutMode?880:520,.07,"triangle",.07);
@@ -3602,6 +4887,7 @@ document.getElementById("trash").addEventListener("click",function(){
   if(drag || !selected || selected.type!=="atom") return;
   var ids=componentOf(selected.id);
   pushUndo();
+  noteTutorialTrash(ids);
   var idSet={}; ids.forEach(function(id){ idSet[id]=true; });
   atoms=atoms.filter(function(a){ return !idSet[a.id]; });
   bonds=bonds.filter(function(b){ return !idSet[b.a]&&!idSet[b.b]; });
@@ -3609,7 +4895,12 @@ document.getElementById("trash").addEventListener("click",function(){
   afterMutation();
 });
 document.getElementById("undoBtn").addEventListener("click",function(){
-  if(undoStack.length){ restore(undoStack.pop()); tone(440,.07,"triangle",.06); }
+  if(undoStack.length){
+    /* tutorial's last lesson: pressing undo (the double bond goes back) */
+    if(tutorialActive && tutStage===5) tutUndoDone=true;
+    restore(undoStack.pop()); tone(440,.07,"triangle",.06);
+    tutLastKey="";
+  }
 });
 document.getElementById("clearBtn").addEventListener("click",function(){
   if(cutMode) setCutMode(false);
@@ -3617,6 +4908,7 @@ document.getElementById("clearBtn").addEventListener("click",function(){
   pushUndo(); atoms=[]; bonds=[]; selected=null; syncAtomEls(); afterMutation();
 });
 document.getElementById("hintBtn").addEventListener("click",function(){
+  if(!tutorialActive) hintUsedThisLevel=true;
   renderModel();
   document.getElementById("modelOverlay").classList.add("show");
   tone(740,.07,"triangle",.07);
