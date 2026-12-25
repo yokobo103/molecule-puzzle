@@ -128,6 +128,33 @@
   .atom.pulling .selring{stroke:#ff7a5e; opacity:1;}
   .bondFade{opacity:.3;}
 
+  /* quiet title watermark in the board's top-left corner, just under
+     the HUD card. While the tutorial caption band is up (it spans the
+     board's width at top:102px, ~47px tall) the title slides below
+     the band, so the whole name stays readable on phones instead of
+     hiding behind the pill. It sits under the atoms (DOM order) and
+     never takes a tap. */
+  #gameTitle{
+    position:absolute; left:16px; top:106px; pointer-events:none;
+    font-size:11px; font-weight:700; letter-spacing:.16em; line-height:1;
+    color:rgba(255,255,255,.4); white-space:nowrap;
+    transition:top .35s ease;
+  }
+  body:has(#tutorialLayer.show) #gameTitle{top:158px;}
+  /* author credit: second line of the same quiet signature, a touch
+     smaller and dimmer than the title. Plain text, not a link — a
+     tappable target on the board would steal drags and could send
+     the player away mid-puzzle; the lab door stays in the dex footer.
+     It slides with the title while the tutorial band is up. */
+  #gameCredit{
+    position:absolute; left:16px; top:123px; pointer-events:none;
+    font-size:10px; font-weight:700; letter-spacing:.14em; line-height:1;
+    color:rgba(255,255,255,.34); white-space:nowrap;
+    transition:top .35s ease;
+  }
+  body:has(#tutorialLayer.show) #gameCredit{top:175px;}
+  @media (prefers-reduced-motion: reduce){ #gameTitle,#gameCredit{transition:none;} }
+
   /* ---- HUD: thin translucent overlay on the board's top edge ---- */
   #hud{
     position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:6;
@@ -227,13 +254,7 @@
     .lvl .no{width:21px; height:21px; font-size:11.5px;}
   }
 
-  /* overlays (model / help, on demand only) */
-  .overlay{
-    position:absolute; inset:0; z-index:8; display:none;
-    align-items:center; justify-content:center; padding:16px;
-    background:rgba(5,18,24,.55); backdrop-filter:blur(2px);
-  }
-  .overlay.show{display:flex;}
+  /* sheets (chapter clear, on demand only) */
   .sheet{
     background:var(--panel); color:var(--ink); border-radius:18px; box-shadow:var(--shadow);
     padding:18px 20px; max-width:420px; width:100%; max-height:100%; overflow:auto; text-align:center;
@@ -243,13 +264,48 @@
   .sheet .btns{display:flex; gap:8px; justify-content:center; margin-top:14px; flex-wrap:wrap;
     position:sticky; bottom:-18px; background:var(--panel); padding:10px 0 2px;}
   @media (max-width:820px){
-    .overlay{align-items:flex-end; padding:0;}
     .sheet{padding:16px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
       border-radius:20px 20px 0 0; max-width:none; max-height:86%;}
   }
-  #modelSheet{max-width:460px;}
-  #modelSvg{width:100%; height:auto; max-height:54dvh; display:block; margin:2px auto 0;}
-  #modelHint{font-size:14.5px; font-weight:800; color:var(--ink); margin-top:8px;}
+  /* the hint is a small card pinned in the board's top-left corner,
+     under the title signature — not a modal. It never takes a tap
+     (only its ✕ does), so atoms can be dragged, bonded, cut and
+     trashed right through it while the structure stays in view.
+     renderModel sizes it from the molecule's span, so atom labels
+     stay readable and small molecules get a small card. While the
+     tutorial caption band is up it slides down with the title. */
+  #modelCard{
+    position:absolute; left:12px; top:144px; z-index:6;
+    display:none; max-width:calc(100% - 24px);
+    background:rgba(6,24,31,.86); backdrop-filter:blur(5px);
+    border:1.5px solid rgba(231,154,18,.55); border-radius:16px;
+    padding:10px 10px 8px; box-shadow:0 10px 26px rgba(0,0,0,.4);
+    pointer-events:none;
+    opacity:0; transform:translateY(-5px) scale(.94);
+    transform-origin:top left;
+    transition:opacity .22s ease, transform .22s ease, top .35s ease,
+      display .22s allow-discrete;
+  }
+  #modelCard.show{display:block; opacity:1; transform:none;}
+  @starting-style{
+    #modelCard.show{opacity:0; transform:translateY(-5px) scale(.94);}
+  }
+  body:has(#tutorialLayer.show) #modelCard{top:196px;}
+  #modelSvg{width:100%; height:auto; max-height:min(36dvh,320px); display:block;}
+  #modelHint{font-size:12.5px; font-weight:800; color:#fff; text-align:center;
+    margin:4px 0 0; line-height:1.35; text-wrap:balance;}
+  #modelCloseBtn{
+    position:absolute; top:-9px; right:-9px; width:28px; height:28px; min-height:28px;
+    border-radius:50%; border:1.5px solid rgba(255,255,255,.65);
+    background:var(--amber); color:#2a1c00; font-size:14px; font-weight:900;
+    display:grid; place-items:center; padding:0; pointer-events:auto;
+    box-shadow:0 4px 12px rgba(0,0,0,.35);
+  }
+  @media (prefers-reduced-motion: reduce){ #modelCard{transition:none;} }
+  /* hint button while the card is open: amber, so a second tap
+     reading as "close" is obvious (not the scissors' red .on) */
+  #hintBtn.hintOn{background:rgba(231,154,18,.22); border-color:var(--amber);
+    box-shadow:inset 0 0 0 1.5px var(--amber);}
   /* ---- tutorial: one caption pill + a demonstrating finger ---- */
   #tutorialLayer{position:fixed; inset:0; z-index:30; pointer-events:none; display:none;}
   #tutorialLayer.show{display:block;}
@@ -261,7 +317,7 @@
     padding:5px 6px 5px 13px; font-size:15px; font-weight:900; white-space:nowrap;
     box-shadow:0 8px 22px rgba(0,0,0,.35);
   }
-  #tutDots{color:#ffd34d; font-size:10px; letter-spacing:2px;}
+  #tutDots{color:#ffd34d; font-size:9px; letter-spacing:1.5px;}
   #tutCaption button{
     pointer-events:auto; flex:0 0 auto; width:34px; height:34px; min-height:34px;
     border-radius:50%; border:1px solid rgba(255,255,255,.35);
@@ -759,6 +815,8 @@
 <div id="app">
 
   <main id="boardWrap">
+    <div id="gameTitle" class="maru" aria-hidden="true">つなげてつくれ！分子パズル</div>
+    <div id="gameCredit" class="maru" aria-hidden="true">© 2026 よこぼのAIラボ</div>
     <svg id="board" aria-label="分子を作る盤面">
       <defs>
         <radialGradient id="gC" cx="35%" cy="30%" r="80%">
@@ -829,13 +887,10 @@
     <div id="dexToast" role="button" aria-label="図鑑に登録された。図鑑を開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.2C10 4.7 7.5 4.2 4 4.2v13.6c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.2c-3.5 0-6 .5-8 2Z"/><path d="M12 6.2v13.6"/></svg><span id="dexToastCount"></span></div>
     <div id="achToast" role="button" aria-label="実績解除。化学者の足跡を開く"><div><div class="achToastHead">実績解除</div><div id="achToastNames" class="maru"></div></div></div>
 
-    <div class="overlay" id="modelOverlay">
-      <div class="sheet" id="modelSheet">
-        <h2 id="modelTitle" class="maru"></h2>
-        <svg id="modelSvg" role="img" aria-label="お手本の構造図"></svg>
-        <p id="modelHint"></p>
-        <div class="btns"><button class="act primary" type="button" data-close="modelOverlay" aria-label="閉じる"><span class="qmark">✕</span></button></div>
-      </div>
+    <div id="modelCard" role="note" aria-label="ヒント（お手本の構造図）">
+      <svg id="modelSvg" role="img" aria-label="お手本の構造図"></svg>
+      <p id="modelHint"></p>
+      <button id="modelCloseBtn" type="button" aria-label="ヒントを閉じる">✕</button>
     </div>
 
   </main>
@@ -844,7 +899,7 @@
     <div id="dockInner">
       <section id="toolbar">
         <div id="actions">
-          <button class="act" id="hintBtn" type="button" aria-label="ヒント（お手本）" title="ヒント（お手本）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4Z"/><text x="12" y="12.4" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="900" fill="currentColor" stroke="none" font-family="Zen Maru Gothic,sans-serif">?</text></svg></button>
+          <button class="act" id="hintBtn" type="button" aria-label="ヒント（お手本）" aria-pressed="false" title="ヒント（お手本）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4Z"/><text x="12" y="12.4" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="900" fill="currentColor" stroke="none" font-family="Zen Maru Gothic,sans-serif">?</text></svg></button>
           <button class="act" id="cutBtn" type="button" aria-label="結合を切る" aria-pressed="false" title="結合を切る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.8 20 19M8.5 16.2 20 5"/></svg></button>
           <button class="act" id="undoBtn" type="button" aria-label="戻す" title="戻す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></button>
           <button class="act" id="clearBtn" type="button" aria-label="やり直す" title="やり直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.5 3.5v4h-4"/></svg></button>
@@ -966,7 +1021,7 @@
   <div class="tutRing" id="tutSourceRing"></div>
   <div class="tutRing" id="tutTargetRing"></div>
   <div id="tutFinger" aria-hidden="true"><span id="tutBall">H</span><span id="tutTouch"></span></div>
-  <div id="tutCaption"><span id="tutDots" aria-hidden="true">●○○○○○</span><span id="tutText"></span><button id="tutSkipBtn" type="button" aria-label="スキップ">✕</button><button id="tutNextBtn" type="button" aria-label="お題へ">▶</button></div>
+  <div id="tutCaption"><span id="tutDots" aria-hidden="true">●○○○○○○</span><span id="tutText"></span><button id="tutSkipBtn" type="button" aria-label="スキップ">✕</button><button id="tutNextBtn" type="button" aria-label="お題へ">▶</button></div>
 </div>
 <div id="ghost"></div>
 
@@ -1532,6 +1587,8 @@ var handClock = 0, handSpeed = 1, lastFrameT = 0;
 var fxPulses = [];        /* settle rings {x,y,t0,maxR,color} */
 var fxHands = [];         /* handshake animations {ax,ay,bx,by,t0} */
 var clearBarShown = false;
+var clearBarShownAt = 0;  /* when the completion bar appeared (tap guard) */
+var chapClearShownAt = 0; /* when the chapter-clear sheet appeared */
 var swipeGlowId = null;   /* bond about to be cut by a swipe: it glows first */
 var cutMode = false;      /* scissors mode: tap a bond to weaken/cut it */
 var lastTap = null;       /* for double-tap = fit whole molecule */
@@ -1543,11 +1600,13 @@ var tutorialReturnIdx = 0, tutorialLoading = false, tutCycleStart = 0, tutLastKe
    1 bond H straight from the tray onto a C,
    2 scissors tap on -> tap the C-H bond (one cut, scissors off),
    3 put the cut-off hydrogen in the trash,
-   4 pull a free hand to make the C-C double, 5 undo, 6 done.
-   The stage is re-derived from the board plus these three flags,
+   4 pull a free hand to make the C-C double, 5 undo,
+   6 open the hint (?) to see the structure, then close it, 7 done.
+   The stage is re-derived from the board plus these flags,
    so undo / trash / clear just move the guide back a step. */
 var tutStage = 0;
 var tutCutDone = false, tutTrashDone = false, tutUndoDone = false;
+var tutHintOpened = false, tutHintDone = false;
 var tutCelebrated = false;
 var tutSandbox = null; /* fake level (C x2 + H x1) while the tutorial runs */
 var OXYGEN_IDX = -1;
@@ -1715,6 +1774,7 @@ function restore(snap){
   stopBoardAromatic();
   cutMode=false; boardWrap.classList.remove("cutMode","showTrash","overTrash");
   syncAtomEls(); updateHUD(); checkCelebrate();
+  saveProgress();
 }
 
 /* ================= graph isomorphism ================= */
@@ -2160,6 +2220,13 @@ function stopBoardAromatic(){
   aromaticCircleAt=0;
   clearTimers(aromaticTimers);
 }
+/* writing innerHTML recreates every SVG node in the layer; doing that
+   60 times a second for a settled 25-31 atom molecule (azobenzene,
+   menthol) is pure churn that can get a phone webview discarded and
+   reloaded. Only touch the DOM when the drawing actually changed. */
+function setLayerHTML(el, html){
+  if(el._htmlCache!==html){ el._htmlCache=html; el.innerHTML=html; }
+}
 /* solid mode: bonds and atoms painter-sorted by depth, nearer = bigger/brighter */
 function renderScene3D(){
   var items = [];
@@ -2229,7 +2296,7 @@ function renderScene3D(){
         '" font-family="Zen Maru Gothic,sans-serif" font-weight="900" fill="'+(EL_TEXT[a.el]||"#ffffff")+'">'+a.el+'</text></g>';
     }
   });
-  sceneLayer.innerHTML = html;
+  setLayerHTML(sceneLayer, html);
 }
 function renderFrame(){
   var now = Date.now();
@@ -2247,14 +2314,17 @@ function renderFrame(){
   stubLayer.style.display = solid ? "none" : "";
   atomLayer.style.display = solid ? "none" : "";
   if(solid) renderScene3D();
+  /* the flat bond/hand layers are hidden in solid mode: don't rebuild
+     them every frame underneath the finished molecule */
+  var cand = (drag && drag.candidate) ? drag.candidate : null;
+  if(!solid){
   var bh="";
   bonds.forEach(function(b){
     bh+=bondLinesHTML(b, selected&&selected.type==="bond"&&selected.id===b.id);
   });
-  bondLayer.innerHTML=bh;
+  setLayerHTML(bondLayer, bh);
 
   /* --- free hands: yellow dotted hands that sway, reach and grasp --- */
-  var cand = (drag && drag.candidate) ? drag.candidate : null;
   var candSrcId = drag ? (drag.kind==="trace" ? drag.atomId : drag.kind==="atom" ? drag.atomId : null) : null;
   var sh=""; stubTips=[];
   atoms.forEach(function(a){
@@ -2322,7 +2392,8 @@ function renderFrame(){
       stubTips.push({atomId:a.id, x:tipX, y:tipY});
     });
   });
-  stubLayer.innerHTML=sh;
+  setLayerHTML(stubLayer, sh);
+  }else stubTips=[];
 
   atoms.forEach(function(a){
     var g=atomEls[a.id]; if(!g) return;
@@ -2353,7 +2424,7 @@ function renderFrame(){
     fh+='<circle class="fxRing" stroke="'+(p.color||"#ffd34d")+'" stroke-width="'+(3.2*(1-t)+0.6)+
         '" opacity="'+(0.85*(1-t))+'" cx="'+p.x+'" cy="'+p.y+'" r="'+(10+(p.maxR-10)*e)+'"/>';
   });
-  fxLayer.innerHTML=fh;
+  setLayerHTML(fxLayer, fh);
 
   /* --- drag preview --- */
   var showPreview=false;
@@ -2865,6 +2936,10 @@ function swipeWeakenBond(b){
 function afterMutation(){
   updateHUD();
   checkCelebrate();
+  /* keep the resume snapshot (stage + board) current, so a reload —
+     a discarded webview tab after a big molecule, say — comes back
+     to this molecule instead of the first stage */
+  saveProgress();
 }
 function checkCelebrate(){
   if(tutorialActive){
@@ -2876,6 +2951,8 @@ function checkCelebrate(){
   /* only a true match settles into the optimized structure; an isomer does not */
   var maps=clearMappings(512);
   if(maps){
+    /* finished: the hint card steps aside for the real 3D shape */
+    setHintOpen(false);
     clearTransientIf(DOUBLE_BOND_GUIDE);
     var sig=bonds.map(function(b){
       var A=atomById(b.a), B=atomById(b.b);
@@ -3133,6 +3210,7 @@ function showClearBar(animate){
   document.getElementById("dock").classList.add("clear");
   boardWrap.classList.add("rotatable");
   clearBarShown=true;
+  clearBarShownAt=Date.now();
 }
 function hideClearBar(){
   document.getElementById("dock").classList.remove("clear");
@@ -3184,6 +3262,13 @@ function loadLevel(idx){
   if(chapterOf(idx)!==stripChapter) buildLevelList();
   hideChapterClear();
   hintUsedThisLevel=false; lastDiscoveryKey=null;
+  /* the hint card can stay up across stages: redraw it for the new
+     molecule (never leave the previous one showing) and count the
+     new stage as hint-seen, since the answer is on screen */
+  if(hintIsOpen()){
+    renderModel();
+    if(!tutorialActive) hintUsedThisLevel=true;
+  }
   atoms=[]; bonds=[]; undoStack=[]; selected=null; lastCelebrated=null;
   optAnim=null; settled=false; depthMix=0; angVel={x:0,y:0}; rotQ=[1,0,0,0]; scene3=null;
   stopBoardAromatic();
@@ -3216,6 +3301,10 @@ function loadLevel(idx){
     setTimeout(updateLevelStripFade,380);
   }
   updateLevelStripFade();
+  /* arriving on a stage is itself worth resuming from, even with an
+     empty board (saveProgress keeps the snapshot untouched while the
+     tutorial sandbox is up, and until the startup restore is done) */
+  saveProgress();
 }
 function updateLevelStripFade(){
   var strip=document.getElementById("levelList");
@@ -3987,8 +4076,9 @@ function updateFitBtn(){
 
 /* ================= hint: the model structure =================
    The hint shows the finished molecule as a structure diagram (every
-   atom, hydrogens included, with bond orders) plus one line of advice.
-   It is a sheet to peek at and close, not an overlay to build on. */
+   atom, hydrogens included, with bond orders) plus one line of advice,
+   in a small card in the board's corner. It is not a modal: the card
+   lets taps through, so the molecule can be built while it stays up. */
 var MODEL_FILL={C:"#2b343b",H:"#eef3f4",O:"#d92c1e",N:"#245fc0",Cl:"#27a83a",S:"#e3b008",P:"#e06a00",F:"#14967a"};
 function modelPositions(lv){
   var pos=lv.graph.nodes.map(function(n,i){
@@ -4016,7 +4106,6 @@ function modelPositions(lv){
 }
 function renderModel(){
   var lv=level(), pos=modelPositions(lv);
-  document.getElementById("modelTitle").textContent=lv.name;
   document.getElementById("modelHint").textContent=lv.hint;
   var minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
   pos.forEach(function(q){
@@ -4025,8 +4114,9 @@ function renderModel(){
   });
   var pad=13;
   minX-=pad; maxX+=pad; minY-=pad; maxY+=pad;
-  /* keep small molecules from blowing up to fill the sheet */
-  var minSpan=80;
+  /* a floor on the span, so the smallest molecules keep a little
+     air around them instead of filling the card edge to edge */
+  var minSpan=64;
   if(maxX-minX<minSpan){ var cxm=(minX+maxX)/2; minX=cxm-minSpan/2; maxX=cxm+minSpan/2; }
   if(maxY-minY<minSpan*0.72){ var cym=(minY+maxY)/2; minY=cym-minSpan*0.36; maxY=cym+minSpan*0.36; }
   function rad(el){ return el==="H"?5.6:8.2; }
@@ -4057,6 +4147,28 @@ function renderModel(){
   var svgEl=document.getElementById("modelSvg");
   svgEl.setAttribute("viewBox",minX+" "+minY+" "+(maxX-minX)+" "+(maxY-minY));
   svgEl.innerHTML=html;
+  /* size the corner card from the span: ~1.3px per diagram unit keeps
+     atom labels readable (~10px) even on the widest molecule, while
+     a small molecule stays a small card in the corner */
+  document.getElementById("modelCard").style.width=
+    Math.min(320,(maxX-minX)*1.3+20)+"px";
+}
+/* one door for the hint card: the ? button toggles it, the card's
+   ✕ and Escape close it, and the button's amber state follows.
+   During the tutorial's hint lesson, opening then closing the card
+   (any way) is what completes the lesson. */
+function setHintOpen(open){
+  document.getElementById("modelCard").classList.toggle("show",open);
+  var btn=document.getElementById("hintBtn");
+  btn.classList.toggle("hintOn",open);
+  btn.setAttribute("aria-pressed",open?"true":"false");
+  if(tutorialActive && tutUndoDone && !tutHintDone){
+    if(open) tutHintOpened=true;
+    else if(tutHintOpened){ tutHintDone=true; tutLastKey=""; }
+  }
+}
+function hintIsOpen(){
+  return document.getElementById("modelCard").classList.contains("show");
 }
 
 
@@ -4067,7 +4179,10 @@ function renderModel(){
    bond H straight from the tray onto a C, tap the scissors on and
    tap the C-H bond to cut it (one cut and the scissors switch
    themselves off), put the cut-off hydrogen in the trash, pull a
-   free hand to make the C-C bond double, then undo.
+   free hand to make the C-C bond double, undo, then open the
+   hint (?) to see the structure diagram in the corner card and
+   close it again, so "tap ? once more to close" is taught, not
+   just told.
    A finger demonstrates each move — pulling hand to hand, carrying
    for drags, tapping in place for buttons and the bond — with one
    short caption line. The layer never blocks the board or the dock,
@@ -4092,13 +4207,15 @@ function hideTutorialLayer(){
   tutLastKey="";
 }
 function startTutorial(replay){
+  setHintOpen(false);
   tutorialReturnIdx=replay?levelIdx:0;
   tutorialActive=true; tutLastKey="";
   tutStage=0;
   tutCutDone=false; tutTrashDone=false; tutUndoDone=false;
+  tutHintOpened=false; tutHintDone=false;
   tutCelebrated=false;
   tutSandbox={
-    name:"あそび方", hint:"黄色い手を引っぱろう",
+    name:"あそび方", hint:"こんな構造図が見えるよ",
     counts:{C:2,H:1},
     heavy:[["C",36,50],["C",64,50],["H",50,24]],
     bonds:[[0,1,1],[0,2,1]],
@@ -4121,6 +4238,7 @@ function startTutorial(replay){
   tone(660,.08,"triangle",.07);
 }
 function finishTutorial(){
+  setHintOpen(false); /* skipping mid-hint must not leave the card up */
   tutorialActive=false; tutSandbox=null; tutorialDone=true;
   saveProgress(); hideTutorialLayer();
   loadLevel(tutorialReturnIdx);
@@ -4155,7 +4273,8 @@ function tutorialStep(){
      other way (undo / trash / pull) walks the guide back, never traps
      it. The double bond is read off the board itself, so weakening it
      at the undo stage walks back to making it again. */
-  if(tutUndoDone) tutStage=6;
+  if(tutHintDone) tutStage=7;
+  else if(tutUndoDone) tutStage=6;
   else if(!cc) tutStage=0;
   else if(!tutCutDone && !ch) tutStage=1;
   else if(!tutCutDone) tutStage=2;
@@ -4165,8 +4284,8 @@ function tutorialStep(){
     tutTrashDone=true; /* the hydrogen is gone: it went in the trash */
     tutStage=cc.order>=2 ? 5 : 4;
   }
-  var dots=["●○○○○○","○●○○○○","○○●○○○","○○○●○○","○○○○●○","○○○○○●"][tutStage];
-  if(tutStage===6){
+  var dots=["●○○○○○○","○●○○○○○","○○●○○○○","○○○●○○○","○○○○●○○","○○○○○●○","○○○○○○●"][tutStage];
+  if(tutStage===7){
     if(!tutCelebrated){
       tutCelebrated=true;
       sndClear(); buzz([24,40,24]);
@@ -4176,7 +4295,7 @@ function tutorialStep(){
         fxPulses.push({x:mx, y:my, t0:Date.now()+120, maxR:170, color:"#ffd34d"});
       }
     }
-    return {key:"done", text:"できた！", dots:"●●●●●●", done:true};
+    return {key:"done", text:"できた！", dots:"●●●●●●●", done:true};
   }
   if(cs.length<2)
     return {key:"needC"+cs.length, text:"Cを置こう", dots:dots,
@@ -4245,11 +4364,29 @@ function tutorialStep(){
     else step.srcAtom=fromC;
     return step;
   }
-  /* tutStage===5 */
-  return {key:"undo", text:"戻すをタップ", dots:dots, tap:true,
-          srcBtnId:"undoBtn", glowBtnId:"undoBtn",
-          ballText:"↩",
-          ballBg:"radial-gradient(circle at 34% 30%,#7fe3d0,#0f7a6d 74%)"};
+  if(tutStage===5)
+    return {key:"undo", text:"戻すをタップ", dots:dots, tap:true,
+            srcBtnId:"undoBtn", glowBtnId:"undoBtn",
+            ballText:"↩",
+            ballBg:"radial-gradient(circle at 34% 30%,#7fe3d0,#0f7a6d 74%)"};
+  /* tutStage===6: the hint lesson. Open ? to see the structure
+     diagram in the corner card, then tap ? once more to close it
+     (the card's ✕ also counts). If the card was already open when
+     undo landed, that opening counts too, so closing finishes
+     the lesson. */
+  var hintBall={ballText:"?", ballColor:"#2a1c00",
+    ballBg:"radial-gradient(circle at 34% 30%,#ffd34d,#e79a12 74%)"};
+  if(hintIsOpen()){
+    tutHintOpened=true;
+    return {key:"hint-close", text:"もう一度？で閉じる", dots:dots, tap:true,
+            srcBtnId:"hintBtn", glowBtnId:"hintBtn",
+            ballText:hintBall.ballText, ballColor:hintBall.ballColor,
+            ballBg:hintBall.ballBg};
+  }
+  return {key:"hint-open", text:"？をタップ、構造図が見える", dots:dots, tap:true,
+          srcBtnId:"hintBtn", glowBtnId:"hintBtn",
+          ballText:hintBall.ballText, ballColor:hintBall.ballColor,
+          ballBg:hintBall.ballBg};
 }
 function tutScreenPoint(a){
   var r=boardWrap.getBoundingClientRect();
@@ -4257,9 +4394,8 @@ function tutScreenPoint(a){
 }
 function updateTutorialVisual(now){
   if(!tutorialActive) return;
-  var sheetOpen=document.getElementById("modelOverlay").classList.contains("show");
-  tutLayer.style.visibility=sheetOpen?"hidden":"";
-  if(sheetOpen) return;
+  /* the hint card is not a modal, so the caption stays up whether
+     or not the card is open */
   var step=tutorialStep();
   if(step.key!==tutLastKey){
     tutLastKey=step.key;
@@ -4388,16 +4524,85 @@ function updateTutorialVisual(now){
    Cleared state is kept on this device, so the shelf — and the benzene
    ring part it unlocks — survives a revisit. */
 var SAVE_KEY="tsunagete-tsukure-save-v1";
+/* resume snapshot: the stage and board to come back to after a reload.
+   Without it every reload — including the browser discarding and
+   restoring the tab, which a big finished molecule (menthol,
+   azobenzene) can provoke — landed back on the first stage, hydrogen,
+   as if the game had jumped there by itself. The snapshot is only
+   refreshed once startup has restored it (resumeArmed) and never from
+   the tutorial sandbox, so neither can clobber the real board. */
+var resumeLevelName=null, resumeBoard=null, resumeArmed=false;
 function saveProgress(){
   try{
+    if(resumeArmed && !tutorialActive){
+      resumeLevelName=LEVELS[levelIdx].name;
+      resumeBoard={
+        atoms:atoms.map(function(a){
+          return {id:a.id, el:a.el, x:a.x, y:a.y};
+        }),
+        bonds:bonds.map(function(b){
+          return {id:b.id, a:b.a, b:b.b, order:b.order};
+        }),
+        nextId:nextId
+      };
+    }
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       cleared:Object.keys(cleared).map(function(i){ return LEVELS[i].name; }),
       ringUsed:ringUsed, tutorialDone:tutorialDone,
       doubleBondGuideShown:doubleBondGuideShown,
       achievements:Object.keys(achievements),
-      hintCleared:Object.keys(hintCleared)
+      hintCleared:Object.keys(hintCleared),
+      level:resumeLevelName, board:resumeBoard
     }));
   }catch(e){}
+}
+/* put a saved board back, after checking it still fits this stage
+   (a hand-edited or stale save must never break the board) */
+function restoreResumeBoard(board){
+  if(!board || !Array.isArray(board.atoms) || !Array.isArray(board.bonds))
+    return false;
+  var lv=level(), counts={}, ids={}, elOf={}, used={}, pairs={};
+  if(board.atoms.length>lv.graph.nodes.length) return false;
+  for(var i=0;i<board.atoms.length;i++){
+    var a=board.atoms[i];
+    if(!a || typeof a.id!=="number" || !isFinite(a.id) || ids[a.id] ||
+       !VALENCE[a.el] || !isFinite(a.x) || !isFinite(a.y)) return false;
+    ids[a.id]=true; elOf[a.id]=a.el;
+    counts[a.el]=(counts[a.el]||0)+1;
+    if(counts[a.el]>(lv.counts[a.el]||0)) return false;
+  }
+  for(var j=0;j<board.bonds.length;j++){
+    var b=board.bonds[j];
+    if(!b || typeof b.id!=="number" || !isFinite(b.id) ||
+       !ids[b.a] || !ids[b.b] || b.a===b.b ||
+       [1,2,3].indexOf(b.order)<0) return false;
+    var key=b.a<b.b ? b.a+"-"+b.b : b.b+"-"+b.a;
+    if(pairs[key]) return false;
+    pairs[key]=true;
+    used[b.a]=(used[b.a]||0)+b.order;
+    used[b.b]=(used[b.b]||0)+b.order;
+    if(used[b.a]>VALENCE[elOf[b.a]] || used[b.b]>VALENCE[elOf[b.b]])
+      return false;
+  }
+  atoms=board.atoms.map(function(a){
+    return {id:a.id, el:a.el, x:a.x, y:a.y, vx:0, vy:0};
+  });
+  bonds=board.bonds.map(function(b){
+    return {id:b.id, a:b.a, b:b.b, order:b.order};
+  });
+  nextId=1;
+  atoms.concat(bonds).forEach(function(o){
+    if(o.id>=nextId) nextId=o.id+1;
+  });
+  if(typeof board.nextId==="number" && board.nextId>nextId)
+    nextId=board.nextId;
+  selected=null;
+  syncAtomEls();
+  /* a board saved mid-completion settles back into its real shape
+     with the completion bar up, exactly where it was left */
+  checkCelebrate();
+  updateHUD();
+  return true;
 }
 function loadProgress(){
   try{
@@ -4411,6 +4616,8 @@ function loadProgress(){
     }
     if(data) ringUsed=!!data.ringUsed;
     if(data) tutorialDone=!!data.tutorialDone;
+    if(data && typeof data.level==="string") resumeLevelName=data.level;
+    if(data && data.board) resumeBoard=data.board;
     if(data) doubleBondGuideShown=!!data.doubleBondGuideShown;
     if(data && data.achievements && data.achievements.length){
       ACHIEVEMENTS.forEach(function(a){
@@ -4674,6 +4881,7 @@ function showChapterClear(ci){
   document.getElementById("chapClearNextBtn").style.display=
     ci<CHAPTERS.length-1 ? "" : "none";
   document.getElementById("chapClearOverlay").classList.add("show");
+  chapClearShownAt=Date.now();
   tone(1047,.18,"triangle",.09); tone(1319,.24,"triangle",.08,.12); buzz([16,40,16]);
 }
 function hideChapterClear(){
@@ -4740,6 +4948,7 @@ function showAchToast(ids, belowDex){
   toast.classList.toggle("belowDex", !!belowDex);
   toast.classList.remove("show"); void toast.offsetWidth;
   toast.classList.add("show");
+  toast.dataset.shownAt=Date.now();
   var btn=document.getElementById("achBtn");
   btn.classList.remove("new"); void btn.offsetWidth; btn.classList.add("new");
   tone(1047,.18,"triangle",.09); tone(1319,.24,"triangle",.08,.1);
@@ -4776,6 +4985,7 @@ function showDexToast(){
   document.getElementById("dexToastCount").textContent=
     Object.keys(cleared).length+" / "+LEVELS.length;
   toast.classList.add("show");
+  toast.dataset.shownAt=Date.now();
   var btn=document.getElementById("dexBtn");
   btn.classList.remove("new"); void btn.offsetWidth; btn.classList.add("new");
   tone(880,.16,"sine",.08); tone(1175,.2,"sine",.07,.09);
@@ -4793,11 +5003,18 @@ document.getElementById("chapList").addEventListener("click",function(e){
   loadLevel(firstUnclearedInChapter(+card.dataset.ch));
   tone(600,.07,"triangle",.06);
 });
-document.getElementById("chapClearCloseBtn").addEventListener("click",hideChapterClear);
+/* the chapter sheet arrives on a timer; a tap meant for the molecule
+   in its first beat must not press its buttons */
+function chapClearTapTooSoon(){ return Date.now()-chapClearShownAt<500; }
+document.getElementById("chapClearCloseBtn").addEventListener("click",function(){
+  if(!chapClearTapTooSoon()) hideChapterClear();
+});
 document.getElementById("chapClearListBtn").addEventListener("click",function(){
+  if(chapClearTapTooSoon()) return;
   hideChapterClear(); openChapters();
 });
 document.getElementById("chapClearNextBtn").addEventListener("click",function(){
+  if(chapClearTapTooSoon()) return;
   var ci=chapClearIdx; hideChapterClear();
   if(ci>=0 && ci<CHAPTERS.length-1){
     loadLevel(firstUnclearedInChapter(ci+1)); tone(600,.07,"triangle",.06);
@@ -4808,10 +5025,12 @@ document.getElementById("achBtn").addEventListener("click",openAchievements);
 document.getElementById("dexAchBtn").addEventListener("click",openAchievements);
 document.getElementById("achCloseBtn").addEventListener("click",closeAchievements);
 document.getElementById("achToast").addEventListener("click",function(){
+  if(Date.now()-(+this.dataset.shownAt||0)<500) return;
   this.classList.remove("show"); openAchievements();
 });
 document.getElementById("clearDexBtn").addEventListener("click",openDex);
 document.getElementById("dexToast").addEventListener("click",function(){
+  if(Date.now()-(+this.dataset.shownAt||0)<500) return;
   this.classList.remove("show"); openDex();
 });
 document.getElementById("dexCloseBtn").addEventListener("click",closeDex);
@@ -4868,7 +5087,7 @@ document.addEventListener("keydown",function(e){
   }else if(document.getElementById("dexOverlay").classList.contains("show")){
     closeDex();
   }else{
-    document.getElementById("modelOverlay").classList.remove("show");
+    setHintOpen(false);
   }
 });
 
@@ -4907,10 +5126,17 @@ document.getElementById("clearBtn").addEventListener("click",function(){
   if(!atoms.length) return;
   pushUndo(); atoms=[]; bonds=[]; selected=null; syncAtomEls(); afterMutation();
 });
+/* hint: tap ? to pin the structure in the corner, tap ? again to
+   close it; building goes on either way */
 document.getElementById("hintBtn").addEventListener("click",function(){
+  if(hintIsOpen()){
+    setHintOpen(false);
+    tone(520,.07,"triangle",.07);
+    return;
+  }
   if(!tutorialActive) hintUsedThisLevel=true;
   renderModel();
-  document.getElementById("modelOverlay").classList.add("show");
+  setHintOpen(true);
   tone(740,.07,"triangle",.07);
 });
 document.getElementById("tutorialBtn").addEventListener("click",function(){
@@ -4918,12 +5144,15 @@ document.getElementById("tutorialBtn").addEventListener("click",function(){
 });
 document.getElementById("tutSkipBtn").addEventListener("click",finishTutorial);
 document.getElementById("tutNextBtn").addEventListener("click",finishTutorial);
-document.querySelectorAll("[data-close]").forEach(function(btn){
-  btn.addEventListener("click",function(){
-    document.getElementById(btn.dataset.close).classList.remove("show");
-  });
+document.getElementById("modelCloseBtn").addEventListener("click",function(){
+  setHintOpen(false);
+  tone(520,.07,"triangle",.07);
 });
 document.getElementById("nextBtn").addEventListener("click",function(){
+  /* the bar appears under the finger that just finished the molecule;
+     a click landing in the first beat is that same gesture, not a
+     request to move on */
+  if(Date.now()-clearBarShownAt<400) return;
   loadLevel((levelIdx+1)%LEVELS.length);
 });
 document.getElementById("soundBtn").addEventListener("click",function(){
@@ -4931,6 +5160,12 @@ document.getElementById("soundBtn").addEventListener("click",function(){
   this.textContent=soundOn?"♪":"—";
   this.style.opacity=soundOn?"1":"0.45";
   if(soundOn) tone(660,.09,"triangle",.08);
+});
+/* leaving the page (or the tab being discarded) keeps the latest
+   board, dragged positions included, for the resume snapshot */
+window.addEventListener("pagehide",function(){ saveProgress(); });
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden") saveProgress();
 });
 window.addEventListener("resize",function(){
   updateLevelStripFade();
@@ -4944,7 +5179,18 @@ window.addEventListener("resize",function(){
 loadProgress();
 buildLevelList();
 buildPalette();
-loadLevel(0);
+/* resume where the player left off — stage and board — instead of
+   always restarting on hydrogen; only a first visit (or the tutorial
+   still to do) starts at the beginning */
+var resumeIdx=0, boardToRestore=null;
+if(tutorialDone && resumeLevelName){
+  var foundIdx=levelIdxByName(resumeLevelName);
+  if(foundIdx>=0){ resumeIdx=foundIdx; boardToRestore=resumeBoard; }
+}
+loadLevel(resumeIdx);
+if(boardToRestore) restoreResumeBoard(boardToRestore);
+resumeArmed=true;
+saveProgress();
 if(!tutorialDone) startTutorial(false);
 requestAnimationFrame(loop);
 </script>
